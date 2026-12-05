@@ -1,0 +1,532 @@
+import { ITEMS, MEN, TUNING, clamp } from "./rules.js";
+
+const INK = "#38271d";
+const SKY = "#f9dfa0";
+const JP_FONT = '"Hiragino Kaku Gothic ProN","Noto Sans CJK JP",Meiryo,sans-serif';
+
+function path(ctx, fill, stroke, width, trace) {
+  ctx.beginPath();
+  trace(ctx);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
+}
+
+function poly(ctx, points, fill, stroke = null, width = 2) {
+  path(ctx, fill, stroke, width, p => {
+    p.moveTo(...points[0]);
+    for (const point of points.slice(1)) p.lineTo(...point);
+    if (fill) p.closePath();
+  });
+}
+
+function oval(ctx, x, y, rx, ry, fill, stroke = null, width = 2) {
+  path(ctx, fill, stroke, width, p => p.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2));
+}
+
+function box(ctx, x, y, width, height, fill, stroke = null, line = 2) {
+  ctx.fillStyle = fill;
+  ctx.fillRect(x, y, width, height);
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = line; ctx.strokeRect(x, y, width, height); }
+}
+
+function curve(ctx, color, width, trace) {
+  path(ctx, null, color, width, trace);
+}
+
+function lettering(ctx, message, x, y, size, fill, outline = "#fff4cf") {
+  ctx.font = `900 ${size}px ${JP_FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  if (outline) {
+    ctx.lineWidth = Math.max(2, size * .12);
+    ctx.strokeStyle = outline;
+    ctx.strokeText(message, x, y);
+  }
+  ctx.fillStyle = fill;
+  ctx.fillText(message, x, y);
+}
+
+function bowl(ctx, upper, lower, interior, color, tall = false) {
+  const bottom = tall ? 20 : 16;
+  const top = tall ? -17 : -7;
+  path(ctx, lower, INK, 2, p => {
+    p.moveTo(-25, top); p.quadraticCurveTo(-23, bottom - 3, -12, bottom);
+    p.quadraticCurveTo(0, bottom + 7, 12, bottom); p.quadraticCurveTo(23, bottom - 3, 25, top); p.closePath();
+  });
+  oval(ctx, 0, top, 25, tall ? 8 : 10, upper, INK, 2);
+  oval(ctx, 0, top, 20, tall ? 5 : 7, interior);
+  if (color) {
+    curve(ctx, color, 2, p => { p.moveTo(-18, 4); p.quadraticCurveTo(0, 16, 18, 4); });
+  }
+}
+
+const sprites = {
+  table(ctx) {
+    poly(ctx, [[-43, 9], [-32, 12], [-39, 37], [-50, 36]], "#884526", INK, 2.5);
+    poly(ctx, [[40, 9], [49, 7], [47, 35], [36, 38]], "#884526", INK, 2.5);
+    poly(ctx, [[-8, 13], [3, 16], [1, 42], [-10, 42]], "#a65932", INK, 2.5);
+    path(ctx, "#a2562f", INK, 2.6, p => {
+      p.moveTo(-62, 0); p.quadraticCurveTo(-70, 29, 0, 28);
+      p.quadraticCurveTo(69, 27, 62, 0); p.closePath();
+    });
+    oval(ctx, 0, 0, 63, 22, "#c9834a", INK, 2.7);
+    oval(ctx, 0, 0, 57, 17.5, "#d99356");
+    curve(ctx, "#a65e376a", 1.15, p => {
+      p.moveTo(-49, 3); p.bezierCurveTo(-20, 12, 17, 11, 52, 2);
+      p.moveTo(-38, -8); p.bezierCurveTo(-5, -15, 21, -11, 39, -6);
+      p.moveTo(-33, 8); p.bezierCurveTo(-16, 14, 1, 14, 20, 11);
+    });
+    oval(ctx, 25, -7, 6, 2, null, "#aa673b", 1);
+  },
+  sticks(ctx) {
+    poly(ctx, [[-30, -6], [26, -13], [29, -9], [-29, -2]], "#f1c968", INK, 1.6);
+    poly(ctx, [[-28, 3], [28, 4], [29, 9], [-29, 7]], "#f4cb71", INK, 1.6);
+    poly(ctx, [[13, -11], [26, -13], [29, -9], [14, -7]], "#a44331", INK, 1);
+    poly(ctx, [[15, 4], [28, 4], [29, 9], [15, 8]], "#a44331", INK, 1);
+  },
+  rice(ctx) {
+    bowl(ctx, "#e9eee0", "#8aadbe", "#cdddcf", "#f7ecd2");
+    path(ctx, "#fff3d7", "#593e2d", 1.3, p => {
+      p.moveTo(-19, -8); p.quadraticCurveTo(-18, -16, -10, -15);
+      p.quadraticCurveTo(-8, -22, 0, -19); p.quadraticCurveTo(8, -24, 13, -16);
+      p.quadraticCurveTo(21, -15, 19, -8); p.quadraticCurveTo(0, 0, -19, -8); p.closePath();
+    });
+    poly(ctx, [[-8, -11], [-5, -12]], null, "#bf9f75", 1);
+    poly(ctx, [[6, -13], [10, -11]], null, "#bf9f75", 1);
+  },
+  soup(ctx) {
+    bowl(ctx, "#bd6a44", "#a34435", "#d18a46", "#edb17b");
+    box(ctx, -9, -9, 5, 3, "#eee0ad");
+    box(ctx, 3, -7, 5, 3, "#e9d19d");
+    poly(ctx, [[0, -11], [4, -13], [8, -12]], null, "#607341", 2);
+  },
+  plate(ctx) {
+    oval(ctx, 0, 4, 29, 11, "#8b996b", INK, 2);
+    oval(ctx, 0, 0, 29, 11, "#e0e5ac", INK, 2);
+    oval(ctx, 0, 0, 20, 6, "#f1e9c0", "#7c9062", 1.3);
+    curve(ctx, "#72885d", 1.4, p => { p.moveTo(-7, -1); p.quadraticCurveTo(0, 6, 7, -2); });
+  },
+  cup(ctx) {
+    ctx.scale(.79, 1);
+    bowl(ctx, "#d3d794", "#76905e", "#ad8144", "#ebdf9f", true);
+    oval(ctx, -5, -18, 8, 1.4, "#c99c5c");
+  },
+  phone(ctx) {
+    path(ctx, "#41413b", INK, 2.4, p => {
+      p.moveTo(-28, 13); p.lineTo(-23, -8); p.lineTo(22, -8); p.lineTo(29, 13);
+      p.quadraticCurveTo(4, 23, -28, 17); p.closePath();
+    });
+    oval(ctx, 1, 3, 11, 8, "#cbc5a1", INK, 1.5);
+    oval(ctx, 1, 3, 5, 4, "#60594c", INK, 1);
+    for (let i = 0; i < 7; i += 1) {
+      const angle = i * Math.PI * 2 / 7;
+      oval(ctx, 1 + Math.cos(angle) * 8, 3 + Math.sin(angle) * 5.2, 1.2, 1.1, INK);
+    }
+    path(ctx, "#313430", INK, 2, p => {
+      p.moveTo(-26, -7); p.quadraticCurveTo(-25, -19, -16, -20); p.quadraticCurveTo(0, -15, 16, -20);
+      p.quadraticCurveTo(25, -20, 26, -8); p.quadraticCurveTo(18, -2, 14, -11);
+      p.quadraticCurveTo(0, -10, -14, -11); p.quadraticCurveTo(-23, -2, -26, -7); p.closePath();
+    });
+    curve(ctx, INK, 2, p => { p.moveTo(27, 14); p.bezierCurveTo(39, 22, 38, 29, 24, 27); });
+  },
+  cat(ctx) {
+    oval(ctx, -1, 7, 16, 18, "#fff1c9", INK);
+    oval(ctx, 15, -8, 6, 15, "#fff1c9", INK);
+    poly(ctx, [[-16, -13], [-16, -29], [-3, -21], [5, -21], [15, -29], [16, -11]], "#fff0c8", INK);
+    poly(ctx, [[-13, -23], [-8, -18], [-13, -17]], "#d47b70");
+    poly(ctx, [[12, -24], [13, -17], [8, -19]], "#d47b70");
+    oval(ctx, 0, -12, 17, 11, "#fff0c8", INK);
+    oval(ctx, -8, -15, 6, 4, "#d39251");
+    oval(ctx, -6, -12, 1.4, 2, INK);
+    oval(ctx, 6, -12, 1.4, 2, INK);
+    oval(ctx, 0, -9, 2, 1.25, "#b65b47");
+    poly(ctx, [[-11, -2], [11, -2]], null, "#ad4836", 3);
+    oval(ctx, 0, 1, 3.5, 3.8, "#edb74e", INK, 1);
+    oval(ctx, 0, 14, 7, 8, "#eec458", "#9a642a", 1.2);
+    poly(ctx, [[0, 9], [0, 19]], null, "#9a642a", 1.3);
+  },
+  daruma(ctx) {
+    oval(ctx, 0, 0, 23, 24, "#b74231", INK, 2.4);
+    oval(ctx, 0, -4, 16, 13, "#ffe4a7", INK, 1.6);
+    oval(ctx, -6.5, -6, 3.9, 4.5, "#fff2d3", INK, 1.2);
+    oval(ctx, 6.5, -6, 3.9, 4.5, "#fff2d3", INK, 1.2);
+    oval(ctx, -6.5, -6, 1.9, 2.7, INK);
+    poly(ctx, [[-12, -12], [-8, -15], [-4, -12]], null, INK, 2);
+    poly(ctx, [[4, -12], [8, -15], [12, -12]], null, INK, 2);
+    poly(ctx, [[-5, 4], [0, 1], [5, 4]], null, INK, 1.6);
+    poly(ctx, [[-12, 13], [-8, 16], [-4, 13]], null, "#ffcc6d", 2);
+    poly(ctx, [[4, 13], [8, 16], [12, 13]], null, "#ffcc6d", 2);
+  },
+};
+
+function sprite(ctx, id, x, y, size, angle = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(size, size);
+  sprites[id](ctx);
+  ctx.restore();
+}
+
+export function itemIcon(canvas, id) {
+  const side = canvas.width;
+  const ctx = canvas.getContext("2d");
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  const scale = side / (id === "table" ? 148 : 70);
+  sprite(ctx, id, side / 2, side / 2 - (id === "table" ? 8 : 0) * scale, scale);
+}
+
+function cloud(ctx, x, y, scale, color = "#fff1c5") {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  path(ctx, color, null, 0, p => {
+    p.moveTo(-69, 11); p.quadraticCurveTo(-60, -1, -34, 0);
+    p.quadraticCurveTo(-21, -22, 1, -13); p.quadraticCurveTo(27, -25, 47, -2);
+    p.quadraticCurveTo(63, -1, 76, 11); p.closePath();
+  });
+  ctx.restore();
+}
+
+function shoji(ctx, width, floor) {
+  const x = 34;
+  const top = floor * .37;
+  const fullHeight = floor * .54;
+  const span = width - x * 2;
+  box(ctx, x - 6, top - 6, span + 12, fullHeight + 12, "#774c33", INK, 2.5);
+  box(ctx, x, top, span, fullHeight, "#ffe8aa");
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, top, span, fullHeight);
+  ctx.clip();
+  oval(ctx, width * .65, top + fullHeight * .27, 25, 25, "#f2b876");
+  cloud(ctx, width * .28, top + fullHeight * .22, .52, "#fff2c7");
+  poly(ctx, [[x, top + fullHeight * .72], [94, top + fullHeight * .38], [157, top + fullHeight * .60], [231, top + fullHeight * .35], [332, top + fullHeight * .70], [width, top + fullHeight * .55], [width, floor], [x, floor]], "#ac9f76");
+  poly(ctx, [[x, top + fullHeight * .83], [100, top + fullHeight * .60], [172, top + fullHeight * .83], [262, top + fullHeight * .67], [328, top + fullHeight * .52], [width, top + fullHeight * .75], [width, floor], [x, floor]], "#7c8966");
+  for (let index = 0; index < 7; index += 1) {
+    const div = x + span * (index / 6);
+    box(ctx, div - 1.5, top, index % 3 === 0 ? 6 : 3, fullHeight, "#986840");
+  }
+  for (let index = 1; index < 4; index += 1) {
+    box(ctx, x, top + fullHeight * index / 4, span, index === 3 ? 4 : 2, "#986840");
+  }
+  ctx.restore();
+  ctx.strokeStyle = "#593b26";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x, top, span, fullHeight);
+  box(ctx, x - 3, top + fullHeight + 2, span + 6, 8, "#aa7646", INK);
+}
+
+function cushion(ctx, x, y, size, tone) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  poly(ctx, [[-52, -11], [34, -20], [56, 14], [-41, 22]], "#65503753");
+  path(ctx, tone, INK, 1.7, p => {
+    p.moveTo(-52, -13); p.quadraticCurveTo(-4, -16, 29, -25);
+    p.quadraticCurveTo(43, -20, 54, 9); p.quadraticCurveTo(14, 14, -38, 17);
+    p.quadraticCurveTo(-47, 7, -52, -13); p.closePath();
+  });
+  poly(ctx, [[-43, -10], [-33, 11], [46, 4]], null, "#f8d7a68c", 1.25);
+  poly(ctx, [[-5, -5], [2, -5]], null, INK, 1.1);
+  ctx.restore();
+}
+
+export function drawRoom(ctx, width, height, load, time, reducedMotion) {
+  const zoom = width / 420;
+  const h = height / zoom;
+  const floor = h * .535;
+  const tableY = h * .66;
+  const center = 210;
+  const proportions = Math.min(1, h / 540);
+  ctx.save();
+  ctx.scale(zoom, zoom);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  box(ctx, 0, 0, 420, h, "#ecd8a5");
+  for (let y = 2; y < floor; y += 6) {
+    for (let x = 2 + (y % 3); x < 420; x += 7) {
+      if ((x * 17 + y * 29) % 19 < 8) box(ctx, x, y, 1, 1, "#8b633329");
+    }
+  }
+  shoji(ctx, 420, floor);
+  box(ctx, 0, 0, 11, floor, "#a17248", INK, 2);
+  box(ctx, 409, 0, 11, floor, "#a17248", INK, 2);
+  box(ctx, 0, floor - 6, 420, 17, "#96704a", INK, 2);
+  box(ctx, 0, floor + 8, 420, h - floor, "#aeb479");
+  poly(ctx, [[0, floor + 8], [420, floor + 8], [420, h], [0, h]], "#a8ac6e");
+  for (let y = floor + 14; y < h; y += 4.1) {
+    poly(ctx, [[0, y], [420, y]], null, y % 4 > 1.3 ? "#eee2a234" : "#555d3c29", 1);
+  }
+  for (const offset of [-147, 147]) {
+    poly(ctx, [[center + offset * .49, floor + 8], [center + offset * 1.5, h]], null, "#565d3d", 6);
+    poly(ctx, [[center + offset * .49 + 2, floor + 8], [center + offset * 1.5 + 2, h]], null, "#c9ca87", 1);
+  }
+  poly(ctx, [[0, h * .88], [420, h * .88]], null, "#5c6745", 5);
+  poly(ctx, [[0, h * .88 + 2], [420, h * .88 + 2]], null, "#8d9965", 1.5);
+  cushion(ctx, 315, h * .61, .89 * proportions, "#a3644e");
+  cushion(ctx, 97, h * .838, 1.02 * proportions, "#9f684e");
+  cushion(ctx, 340, h * .844, .89 * proportions, "#798c63");
+  oval(ctx, center + 4, tableY + 43 * proportions, 163 * proportions, 46 * proportions, "#5f5b3a53");
+  sprite(ctx, "table", center, tableY, 2.65 * proportions);
+  for (const [index, id] of load.entries()) {
+    const spacing = (load.length === 4 ? 63 : 81) * proportions;
+    const x = center + (index - (load.length - 1) / 2) * spacing;
+    const y = tableY - (index % 2 ? 8 : 0) * proportions;
+    const size = (load.length === 4 ? 1.06 : 1.25) * proportions;
+    oval(ctx, x + 2, y + size * 10, 23 * size, 7 * size, "#6e3b2670");
+    sprite(ctx, id, x, y - 7 * proportions, size, id === "sticks" ? -.58 : 0);
+    if (id === "soup" || id === "cup") {
+      const phase = reducedMotion ? 0 : Math.sin(time / 530);
+      for (const offset of [-10, 3]) {
+        curve(ctx, "#fff5d4d8", 2.3, p => {
+          p.moveTo(x + offset, y - 29);
+          p.bezierCurveTo(x + offset - 10 + phase * 5, y - 38, x + offset + 12 + phase * 7, y - 47, x + offset + phase * 5, y - 55);
+        });
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function prop(ctx, type, x, y, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  if (type === "paper") {
+    poly(ctx, [[-17, -13], [0, -12], [18, -15], [16, 10], [0, 13], [-15, 10]], "#f9edcf", INK, 1.65);
+    poly(ctx, [[0, -11], [0, 11]], null, "#726654", 1.1);
+    for (const offset of [-8, -4, 0, 4]) {
+      poly(ctx, [[-12, offset], [-4, offset + .7]], null, "#716457", 1);
+      poly(ctx, [[4, offset + 1], [12, offset - 1]], null, "#716457", 1);
+    }
+  } else if (type === "tea") {
+    sprite(ctx, "cup", 0, 0, .49);
+  } else {
+    oval(ctx, 0, -4, 12, 13, "#f3ba80", INK, 1.8);
+    curve(ctx, "#b85f45", 1.3, p => {
+      p.moveTo(0, 9); p.lineTo(-6, -12);
+      p.moveTo(0, 9); p.lineTo(0, -15);
+      p.moveTo(0, 9); p.lineTo(7, -12);
+    });
+    poly(ctx, [[0, 7], [0, 17]], null, INK, 2.2);
+  }
+  ctx.restore();
+}
+
+function drawMan(ctx, type, x, y, scale, age) {
+  const man = MEN[type];
+  const reactionDuration = TUNING.reactionMs / 1000;
+  const reacting = age >= 0 && age < reactionDuration;
+  const hop = reacting ? Math.sin(Math.min(1, age / .49) * Math.PI) * 13 : 0;
+  ctx.save();
+  ctx.translate(x, y - hop);
+  ctx.scale(scale, scale);
+  oval(ctx, 0, -1, 21, 4, "#67443455");
+  poly(ctx, [[-14, -29], [-1, -31], [-3, -4], [-14, -4]], "#525244", INK);
+  poly(ctx, [[0, -30], [13, -29], [15, -4], [3, -4]], "#525244", INK);
+  oval(ctx, -10, -3, 8, 3, "#444332", INK, 1.4);
+  oval(ctx, 11, -3, 8, 3, "#444332", INK, 1.4);
+  path(ctx, man.color, INK, 2, p => {
+    p.moveTo(-14, -57); p.quadraticCurveTo(0, -62, 14, -56); p.lineTo(20, -32);
+    p.quadraticCurveTo(0, -23, -18, -32); p.closePath();
+  });
+  oval(ctx, -15, -66, 4, 5, "#efb87e", INK, 1.3);
+  oval(ctx, 15, -66, 4, 5, "#efb87e", INK, 1.3);
+  oval(ctx, 0, -70, 16, 16, "#f6c28d", INK, 2);
+  curve(ctx, "#463427", 1.55, p => {
+    p.moveTo(-15, -75); p.quadraticCurveTo(-7, -84, 9, -82);
+    p.moveTo(-15, -71); p.quadraticCurveTo(-6, -81, 12, -79);
+    p.moveTo(-14, -68); p.quadraticCurveTo(-3, -77, 13, -77);
+  });
+  if (reacting) {
+    oval(ctx, -6, -70, 2.3, 3, INK);
+    oval(ctx, 6, -70, 2.3, 3, INK);
+    oval(ctx, 0, -61, 3, 4, "#9a4838", INK, 1);
+    poly(ctx, [[-12, -48], [-25, -59]], null, INK, 3);
+    poly(ctx, [[12, -48], [25, -61]], null, INK, 3);
+    oval(ctx, -25, -60, 4.5, 4.5, "#efb87e", INK, 1.3);
+    oval(ctx, 25, -61, 4.5, 4.5, "#efb87e", INK, 1.3);
+    prop(ctx, man.prop, 12 + age * 25, -52 - Math.sin(age / reactionDuration * Math.PI) * 78, age * 8);
+  } else {
+    poly(ctx, [[-9, -70], [-3, -70]], null, INK, 1.5);
+    poly(ctx, [[3, -70], [9, -70]], null, INK, 1.5);
+    oval(ctx, 0, -66, 2, 2, "#e6a372", INK, 1);
+    prop(ctx, man.prop, 1, -46, age >= reactionDuration && type === "paper" ? Math.PI - .15 : -.10);
+    oval(ctx, -14, -46, 4, 4, "#efb87e", INK, 1.3);
+    oval(ctx, 15, -47, 4, 4, "#efb87e", INK, 1.3);
+  }
+  ctx.restore();
+}
+
+function neighborhood(ctx, width, height, floor, offset) {
+  const gradient = ctx.createLinearGradient(0, 0, 0, floor);
+  gradient.addColorStop(0, "#f0ba79");
+  gradient.addColorStop(1, "#ffeeb4");
+  box(ctx, 0, 0, width, height, gradient);
+  oval(ctx, width * .77, height * .30, 48, 48, "#fff0bb");
+  cloud(ctx, width * .18 - offset * .024, height * .29, .66);
+  cloud(ctx, width * .60 - offset * .035, height * .38, .60);
+  cloud(ctx, width * 1.21 - offset * .030, height * .25, .9);
+  const hills = floor - height * .13;
+  const tile = ((offset * .12) % 210 + 210) % 210;
+  for (let x = -tile - 210; x < width + 210; x += 210) {
+    poly(ctx, [[x, floor], [x + 65, hills - 30], [x + 122, hills + 20], [x + 165, hills - 9], [x + 231, floor]], "#b5ad78");
+    poly(ctx, [[x + 35, floor], [x + 93, hills + 6], [x + 163, hills + 15], [x + 220, floor]], "#a4a16e");
+  }
+  box(ctx, 0, floor - 21, width, 23, "#9a9b69");
+  const houses = ((offset * .42) % 152 + 152) % 152;
+  for (let x = -houses - 152; x < width + 100; x += 152) {
+    const base = floor - 12;
+    box(ctx, x + 13, base - 40, 73, 40, "#e7bd89", "#6d5340", 1.6);
+    poly(ctx, [[x + 4, base - 37], [x + 23, base - 66], [x + 73, base - 66], [x + 97, base - 37]], "#9c684e", "#694431", 2);
+    poly(ctx, [[x + 15, base - 45], [x + 89, base - 45]], null, "#e0a570", 1);
+    box(ctx, x + 52, base - 33, 19, 18, "#be9866", "#6b4a34", 1.3);
+    box(ctx, x + 30, base - 26, 13, 26, "#a67955", "#6b4a34", 1.3);
+    poly(ctx, [[x + 61, base - 33], [x + 61, base - 15]], null, "#6b4a34", 1);
+    oval(ctx, x + 112, base - 11, 21, 12, "#7e8858", "#605f43", 1);
+    oval(ctx, x + 131, base - 6, 18, 10, "#91966a", "#605f43", 1);
+  }
+  box(ctx, 0, floor, width, height - floor, "#ce9c68");
+  box(ctx, 0, floor, width, 3, "#795834");
+  box(ctx, 0, floor + 11, width, 3, "#e8b781");
+  const speckle = ((offset * .82) % 68 + 68) % 68;
+  for (let x = -speckle - 68; x < width + 68; x += 68) {
+    poly(ctx, [[x + 14, floor + 27], [x + 22, floor + 26], [x + 29, floor + 28]], null, "#a8794f", 1.5);
+    poly(ctx, [[x + 35, floor + 67], [x + 49, floor + 65]], null, "#a8794f", 1.5);
+    oval(ctx, x + 23, floor + 89, 2, 1, "#c08757");
+  }
+}
+
+function burst(ctx, x, y, rx, ry, fill, ratio = .69) {
+  const points = Array.from({ length: 24 }, (_, i) => {
+    const angle = Math.PI * 2 * i / 24;
+    const scale = i % 2 ? ratio : 1;
+    return [x + Math.cos(angle) * rx * scale, y + Math.sin(angle) * ry * scale];
+  });
+  poly(ctx, points, fill, INK, 2);
+}
+
+function landing(ctx, event, x, y, age, scale) {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, 1 - age / .44);
+  for (let i = 0; i < 5; i += 1) {
+    const shift = (i - 2) * (9 + age * 49) * scale;
+    oval(ctx, x + shift, y - (i % 3 + 1) * age * 33 * scale, (3 + i % 3) * scale, (2 + i % 2) * scale, "#fff0c6", "#9f704a", 1);
+  }
+  if (event.hard) {
+    const word = { table: "ドンッ", phone: "ゴトッ", daruma: "ぼよん", soup: "ちゃぷっ" }[event.id] ?? "ころん";
+    lettering(ctx, word, x, y - (23 + age * 35) * scale, 14 * scale, "#853b2a");
+  }
+  ctx.restore();
+}
+
+export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
+  const unit = width / 420;
+  const h = height / unit;
+  const progress = clamp(elapsed / run.duration, 0, 1);
+  const frame = progress * (run.frames.length - 1);
+  const timelineFrame = elapsed / run.duration * (run.frames.length - 1);
+  const before = run.frames[Math.floor(frame)];
+  const after = run.frames[Math.ceil(frame)];
+  const blend = frame % 1;
+  const positions = before.map((pose, index) => {
+    const end = after[index];
+    return {
+      x: pose.x + (end.x - pose.x) * blend, y: pose.y + (end.y - pose.y) * blend,
+      angle: pose.angle + (end.angle - pose.angle) * blend, resting: pose.resting,
+    };
+  });
+  const closest = Math.min(...positions.map(pose => pose.x));
+  const farthest = Math.max(...positions.map(pose => pose.x));
+  const pxPerMeter = clamp(306 / Math.max(1, farthest - closest + 3), 2.9, 16);
+  const left = (closest + farthest) / 2 - (83 + 121 * Math.min(progress * 4, 1)) / pxPerMeter;
+  const toX = distance => (distance - left) * pxPerMeter;
+  const floor = h * .77;
+  const spriteScale = .83 + .17 * (pxPerMeter / 16);
+  const heightScale = clamp(h * .052, 22, 36);
+
+  ctx.save();
+  ctx.scale(unit, unit);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  neighborhood(ctx, 420, h, floor, left * pxPerMeter);
+  const markerStep = pxPerMeter > 8 ? 10 : 20;
+  for (let distance = Math.max(0, Math.ceil(left / markerStep) * markerStep); toX(distance) < 440; distance += markerStep) {
+    const x = toX(distance);
+    poly(ctx, [[x, floor + 4], [x, floor + 13]], null, "#785432", 1.5);
+    lettering(ctx, `${distance}m`, x, floor + 22, 10, "#54402c", null);
+  }
+  for (const person of run.people) {
+    const x = toX(person.x);
+    if (x < -70 || x > 490) continue;
+    const hitAge = person.hit ? (timelineFrame - person.hit.tick) * run.duration / (run.frames.length - 1) / 1000 : -1;
+    drawMan(ctx, person.id, x, floor - 4, spriteScale, hitAge);
+  }
+  for (const [index, pose] of positions.entries()) {
+    const body = run.bodies[index];
+    const item = ITEMS[body.id];
+    const x = toX(pose.x);
+    const ground = floor - 4 + body.lane * spriteScale;
+    const size = (body.id === "table" ? .82 : .77) * spriteScale;
+    const heightOffset = body.id === "table" ? 24 : 13;
+    const y = ground - heightOffset * spriteScale - pose.y * heightScale;
+    if (x < -95 || x > 515) continue;
+    oval(ctx, x, ground + 1, (body.id === "table" ? 38 : 16) * spriteScale / (1 + pose.y * .14), 3.2, "#6d4c393e");
+    if (!reducedMotion && pose.y > .5) {
+      for (let trail = 1; trail <= 3; trail += 1) {
+        const start = x - trail * 11 - (body.id === "table" ? 31 : 15);
+        poly(ctx, [[start - 19, y - 7 + trail * 7], [start - 4, y - 11 + trail * 7]], null, `${item.color}65`, 1.7);
+      }
+    }
+    sprite(ctx, body.id, x, y, size, pose.angle);
+    if (progress < .42 && body.id === "soup" && pose.y > .9 && !reducedMotion) {
+      oval(ctx, x - 29, y - 15 + progress * 30, 4, 2.5, "#c98543");
+      oval(ctx, x - 45, y + progress * 23, 2.6, 2, "#c98543");
+      box(ctx, x - 34, y + 9, 3, 3, "#71824d");
+    }
+  }
+
+  for (const event of run.events) {
+    const age = (timelineFrame - event.tick) * run.duration / (run.frames.length - 1) / 1000;
+    if (age < 0 || age > .9) continue;
+    const x = toX(event.x);
+    if (x < -75 || x > 495) continue;
+    if (event.type === "land" && age < .44) {
+      landing(ctx, event, x, floor - 4 + event.lane * spriteScale, age, spriteScale);
+    } else if (event.type === "hit") {
+      const y = floor - 91 * spriteScale - 31 * age;
+      burst(ctx, x, y, 36, 18, "#fcdb78", .80);
+      lettering(ctx, `+${MEN[event.id].bonus}点`, x, y + 1, 15, "#932f23", null);
+    }
+  }
+
+  if (elapsed < 410) {
+    const age = elapsed / 410;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (1 - age) * 2.5);
+    ctx.translate(132 + age * 28, h * .39 - age * 20);
+    ctx.rotate(-.17);
+    burst(ctx, 0, 0, 105, 50, "#ffe292");
+    lettering(ctx, "どぱぁ！", 0, 2, 39, "#a43825", "#fff0c5");
+    ctx.restore();
+  }
+  ctx.restore();
+  return positions;
+}
+
+export function drawResultArt(canvas, type) {
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  burst(ctx, 113, 83, 81, 60, "#ffda7b");
+  if (type) {
+    drawMan(ctx, type, 113, 129, 1.15, .24);
+  } else {
+    sprite(ctx, "table", 116, 81, .82, -.43);
+    sprite(ctx, "sticks", 74, 43, .73, -.55);
+    sprite(ctx, "rice", 151, 46, .67, .39);
+  }
+}

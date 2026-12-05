@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "ちゃぶ台、どぱぁ！",
+  "short_name": "ちゃぶ台、どぱぁ！",
+  "lang": "ja",
+  "description": "上にスワイプしてちゃぶ台をひっくり返すミニゲーム。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "launch_handler": { "client_mode": "navigate-existing" },
+  "orientation": "portrait",
+  "background_color": "#efe4be",
+  "theme_color": "#efe4be",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

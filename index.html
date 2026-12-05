@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#efe4be">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>ちゃぶ台、どぱぁ！</title>
+  <link rel="icon" href="./icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main id="game" class="game" data-screen="room">
+    <section id="scene" class="scene" aria-label="ちゃぶ台の間">
+      <canvas id="art" aria-hidden="true"></canvas>
+      <div id="room" class="room">
+        <h1 class="title"><span>ちゃぶ台、</span><strong>どぱぁ！</strong></h1>
+        <div id="hint" class="hint" hidden aria-hidden="true">
+          <span class="hint-arrow"></span>
+          <span>上にスワイプ</span>
+        </div>
+        <p id="room-items" class="room-items"></p>
+      </div>
+      <div id="flight" class="flight" hidden>
+        <span class="flight-label">飛行中</span>
+        <ul id="live-distances" class="live-distances" aria-label="飛行中の距離"></ul>
+      </div>
+    </section>
+    <section id="result" class="page" hidden aria-labelledby="result-title">
+      <header class="result-header">
+        <div class="result-heading"><h2 id="result-title" tabindex="-1">記録！</h2><p id="result-line" class="result-line"></p></div>
+        <canvas id="result-art" width="200" height="150" aria-hidden="true"></canvas>
+      </header>
+      <div class="page-body">
+        <div class="score-block">
+          <span>今回の得点</span>
+          <strong><span id="total-score"></span><small> 点</small></strong>
+        </div>
+        <div class="sheet">
+          <div class="list-head" aria-hidden="true"><span>飛んだもの</span><span>飛距離</span><span>得点</span></div>
+          <ul id="result-items" class="entries"></ul>
+          <div class="bonus"><div><strong>おじさんボーナス</strong><p id="bonus-detail" hidden></p></div><strong id="bonus-score"></strong></div>
+        </div>
+        <nav class="result-actions" aria-label="結果画面のメニュー">
+          <button type="button" class="button primary" id="again">もう一投 <span aria-hidden="true">↗</span></button>
+          <button type="button" class="button" id="open-records">記録帳</button>
+          <button type="button" class="button" id="open-options">オプション</button>
+        </nav>
+      </div>
+    </section>
+    <section id="records" class="page" hidden aria-labelledby="records-title">
+      <header class="sub-header"><button class="button back" type="button" id="back-records"><span aria-hidden="true">←</span> 結果へ</button><h2 id="records-title" tabindex="-1">記録帳</h2></header>
+      <div class="page-body">
+        <h3>これまでの統計</h3>
+        <dl class="stats">
+          <div><dt>累計プレイ時間</dt><dd id="stat-time"></dd></div>
+          <div><dt>累計タップ数</dt><dd id="stat-taps"></dd></div>
+          <div><dt>飛ばした物の合計個数</dt><dd id="stat-items"></dd></div>
+          <div><dt>全ての物の合計飛距離</dt><dd id="stat-distance"></dd></div>
+        </dl>
+        <h3>飛ばしたもの</h3>
+        <ul id="record-items" class="entries sheet"></ul>
+      </div>
+    </section>
+    <section id="options" class="page" hidden aria-labelledby="options-title">
+      <header class="sub-header"><button class="button back" type="button" id="back-options"><span aria-hidden="true">←</span> 結果へ</button><h2 id="options-title" tabindex="-1">オプション</h2></header>
+      <div class="page-body">
+        <label class="toggle sheet" for="sound">
+          <strong>効果音</strong>
+          <span id="sound-state">オフ</span>
+          <input id="sound" type="checkbox" role="switch">
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+      </div>
+    </section>
+    <p id="storage-warning" class="storage-warning" role="status" hidden>この端末では記録を保存できません。</p>
+  </main>
+</body>
+</html>
