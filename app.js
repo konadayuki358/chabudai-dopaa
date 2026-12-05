@@ -1,3 +1,4 @@
+import "./version.js";
 import { BIKERS, CATS, ITEMS, MEN, PEOPLE, STUDENTS, TUNING, UFOS, WOMEN, chargeLevel, getStrength, setTable, simulateThrow, recordResult } from "./rules.js";
 import { drawRoom, drawFlight, drawResultArt, itemIcon, creatureIcon, onTable } from "./art.js";
 
@@ -300,7 +301,7 @@ function renderHitBonuses(hits) {
   for (const [group, key] of Object.entries(hitBadges)) {
     const matches = hits.filter(({ id }) => (PEOPLE[id].group ?? "men") === group);
     const sum = matches.reduce((points, { id }) => points + PEOPLE[id].bonus, 0);
-    $(`${key}-row`).hidden = group !== "men" && matches.length === 0;
+    $(`${key}-row`).hidden = group === "men" ? sum < 1 : matches.length === 0;
     $(`${key}-score`).textContent = `+${number.format(sum)}点`;
     const detail = $(`${key}-detail`);
     detail.hidden = matches.length === 0;
@@ -540,8 +541,10 @@ new ResizeObserver(() => {
   queueDraw();
 }).observe(scene);
 
+$("app-version").textContent = `v${globalThis.CHABUDAI_VERSION}`;
 enterRoom();
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").catch(error => console.warn("Service worker registration failed", error));
+  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+    .catch(error => console.warn("Service worker registration failed", error));
 }

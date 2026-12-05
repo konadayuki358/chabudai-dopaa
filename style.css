@@ -170,6 +170,18 @@ ul { padding: 0; list-style: none; }
 .result-header h2 { color: #702b1f; text-shadow: 2px 2px 0 #ffe5ae; }
 .result-line { margin-top: .55rem; font-size: .82rem; font-weight: 850; line-height: 1.35; }
 .page-body { padding: 15px clamp(12px, 4.3vw, 23px) max(calc(env(safe-area-inset-bottom) + 18px), 22px); }
+#options {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.option-version {
+  margin-top: auto;
+  color: var(--ink-soft);
+  font-size: .76rem;
+  text-align: right;
+}
 .score-block {
   display: flex;
   justify-content: space-between;

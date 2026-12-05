@@ -1,10 +1,10 @@
-const VERSION = "1.2.0";
+importScripts("./version.js");
 const PREFIX = `chabudai-dopaa:${self.registration.scope}:`;
-const CACHE = PREFIX + VERSION;
+const CACHE = PREFIX + globalThis.CHABUDAI_VERSION;
 const entry = new URL("./index.html", self.registration.scope).href;
 const files = [
   "./index.html", "./style.css", "./app.js", "./rules.js", "./art.js", "./manifest.webmanifest",
-  "./drawing.js", "./encounter-art.js",
+  "./version.js", "./drawing.js", "./encounter-art.js",
   "./assets/chabudai-ready.png", "./assets/chabudai-side.png",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png",
 ].map(path => new URL(path, self.registration.scope).href);
