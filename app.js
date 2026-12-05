@@ -1,4 +1,4 @@
-import { CATS, ITEMS, MEN, TUNING, chargeLevel, getStrength, setTable, simulateThrow, recordResult } from "./rules.js";
+import { BIKERS, CATS, ITEMS, MEN, PEOPLE, STUDENTS, TUNING, UFOS, WOMEN, chargeLevel, getStrength, setTable, simulateThrow, recordResult } from "./rules.js";
 import { drawRoom, drawFlight, drawResultArt, itemIcon, creatureIcon, onTable } from "./art.js";
 
 const $ = id => document.getElementById(id);
@@ -14,11 +14,14 @@ const number = new Intl.NumberFormat("ja-JP");
 const SAVE_KEY = "chabudai-dopaa.save.v1";
 const screens = ["room", "flight", "result", "records", "options"];
 const titles = { result: "result-title", records: "records-title", options: "options-title" };
+const collections = { men: MEN, cats: CATS, women: WOMEN, students: STUDENTS, bikes: BIKERS, ufos: UFOS };
+const hitBadges = { men: "bonus", women: "women-bonus", students: "students-bonus" };
 
 function freshSave() {
   return {
     throws: 0, playMs: 0, taps: 0, items: 0, distance: 0, records: {}, sound: false,
-    scoreTotal: 0, scoreBest: 0, men: {}, cats: {},
+    scoreTotal: 0, scoreBest: 0,
+    men: {}, cats: {}, women: {}, students: {}, bikes: {}, ufos: {},
   };
 }
 
@@ -54,7 +57,7 @@ let sessionRecorded = false;
 let load = [];
 let flight = null;
 let flightStart = 0;
-let catAnnounced = false;
+let encounterAnnounced = false;
 let nextSoundEvent = 0;
 let lastLandingSound = -Infinity;
 let roomFrame = -Infinity;
@@ -145,7 +148,7 @@ function startThrow(strength, charged = false) {
   $("hint").hidden = true;
   flight = simulateThrow(load, strength);
   flightStart = performance.now();
-  catAnnounced = false;
+  encounterAnnounced = false;
   charge.hidden = true;
   flightLabel.textContent = charged ? "チャージ投げ" : "飛行中";
   flightLabel.classList.toggle("special", charged);
@@ -217,13 +220,17 @@ function draw(now) {
       finishThrow();
       return;
     }
-    if (flight.cat && elapsed >= flight.cat.startAt && !catAnnounced) {
-      catAnnounced = true;
-      flightLabel.textContent = `${flight.cat.name}がきた！`;
+    if (flight.encounter && elapsed >= flight.encounter.startAt && !encounterAnnounced) {
+      encounterAnnounced = true;
+      flightLabel.textContent = flight.encounter.title;
       flightLabel.classList.add("special");
       scene.setAttribute("aria-label", flightLabel.textContent);
-      tone(500, 715, .15, .085);
-      tone(640, 400, .23, .075, "triangle", .10);
+      if (flight.encounter.group === "ufos") tone(410, 850, .37, .085, "sine");
+      else if (flight.encounter.group === "bikes") tone(135, 260, .36, .071, "sawtooth");
+      else {
+        tone(500, 715, .15, .085);
+        tone(640, 400, .23, .075, "triangle", .10);
+      }
     }
     const { width, height } = resizeCanvas();
     const poses = drawFlight(ctx, width, height, flight, elapsed, reducedMotion.matches);
@@ -289,11 +296,51 @@ function span(label, className = "") {
   return node;
 }
 
+function renderHitBonuses(hits) {
+  for (const [group, key] of Object.entries(hitBadges)) {
+    const matches = hits.filter(({ id }) => (PEOPLE[id].group ?? "men") === group);
+    const sum = matches.reduce((points, { id }) => points + PEOPLE[id].bonus, 0);
+    $(`${key}-row`).hidden = group !== "men" && matches.length === 0;
+    $(`${key}-score`).textContent = `+${number.format(sum)}点`;
+    const detail = $(`${key}-detail`);
+    detail.hidden = matches.length === 0;
+    detail.textContent = matches.map(({ id, hit }) => {
+      const person = PEOPLE[id];
+      const item = ITEMS[hit.item].name;
+      const moment = hit.breeze ? `${person.name}のそばを${item}が通過` : `${person.name}に${item}が当たった`;
+      return `${moment}（+${person.bonus}点）`;
+    }).join(" ／ ");
+  }
+}
+
+function renderEncounter(encounter) {
+  $("encounter-row").hidden = !encounter;
+  if (!encounter) return;
+  const { group, id, name, bonus, item, extra, person } = encounter;
+  const title = $("encounter-title");
+  const detail = $("encounter-detail");
+  const amount = $("encounter-score");
+  if (id === "collect") {
+    title.textContent = "UFO回収ボーナス";
+    detail.textContent = `${PEOPLE[person].name}を持ち物ごと回収`;
+  } else if (group === "cats") {
+    title.textContent = "猫ボーナス";
+    detail.textContent = `${name}が${ITEMS[item].name}を転がした（+${extra}m）`;
+  } else {
+    title.textContent = group === "ufos" ? `UFO・${name}` : name;
+    detail.textContent = `${ITEMS[item].name}の飛距離が伸びた`;
+  }
+  amount.textContent = bonus ? `+${number.format(bonus)}点` : `+${extra}m`;
+  amount.classList.toggle("distance-extra", !bonus);
+}
+
 function finishThrow() {
-  if (screen !== "flight") return;
+  if (screen !== "flight" || !flight) return;
+  const run = flight;
+  flight = null;
   let rows;
   commit(data => {
-    rows = recordResult(data, flight);
+    rows = recordResult(data, run);
   });
   sessionRecorded = true;
   $("result-items").replaceChildren(...rows.map(row => {
@@ -309,26 +356,17 @@ function finishThrow() {
     );
     return entry;
   }));
-  $("total-score").textContent = number.format(flight.total);
-  $("bonus-score").textContent = `+${number.format(flight.bonus)}点`;
-  $("bonus-detail").textContent = flight.hits.map(person =>
-    `${MEN[person.id].name}に${ITEMS[person.hit.item].name}が当たった（+${MEN[person.id].bonus}点）`
-  ).join(" ／ ");
-  $("bonus-detail").hidden = !flight.hits.length;
-  const cat = flight.cat;
-  $("cat-bonus").hidden = !cat;
-  if (cat) {
-    $("cat-detail").textContent = `${cat.name}が${ITEMS[cat.item].name}を転がした（+${cat.extra}m）`;
-    $("cat-score").textContent = `+${number.format(cat.bonus)}点`;
-  }
-  const firstHit = flight.hits[0];
+  $("total-score").textContent = number.format(run.total);
+  renderHitBonuses(run.hits);
+  renderEncounter(run.encounter);
+  const firstHit = run.hits[0];
   const longest = rows.reduce((leader, row) => row.distance > leader.distance ? row : leader);
-  if (cat) $("result-line").textContent = "猫がひと押し。";
-  else if (firstHit) $("result-line").textContent = MEN[firstHit.id].reaction;
+  if (run.encounter) $("result-line").textContent = run.encounter.reaction;
+  else if (firstHit) $("result-line").textContent = PEOPLE[firstHit.id].reaction;
   else if (longest.distance <= 18) $("result-line").textContent = "ちゃぶ台、ほぼその場で一回転。";
   else if (longest.id === "sticks") $("result-line").textContent = "箸だけ先に帰った。";
   else $("result-line").textContent = `${ITEMS[longest.id].name}が一番遠くまで飛んだ！`;
-  drawResultArt($("result-art"), firstHit?.id, cat);
+  drawResultArt($("result-art"), firstHit?.id, run.encounter);
   show("result");
 }
 
@@ -349,7 +387,7 @@ function refreshStats() {
 }
 
 function renderCreatures(group) {
-  const data = group === "men" ? MEN : CATS;
+  const data = collections[group];
   const entries = Object.entries(data).filter(([id]) => stats[group][id] > 0);
   $(`empty-${group}`).hidden = Boolean(entries.length);
   const list = $(`record-${group}`);
@@ -360,7 +398,7 @@ function renderCreatures(group) {
     const tag = creature.rare ? [["レア", "badge record"]] : [];
     entry.append(
       makeHeading(creature.name, canvas => creatureIcon(canvas, group, id), tag),
-      span(`${group === "men" ? "ボーナス" : "登場"} ${number.format(stats[group][id])}回`),
+      span(`${Object.hasOwn(hitBadges, group) ? "ボーナス" : "登場"} ${number.format(stats[group][id])}回`),
     );
     return entry;
   }));
@@ -381,8 +419,7 @@ function openRecords() {
     );
     return entry;
   }));
-  renderCreatures("men");
-  renderCreatures("cats");
+  for (const group of Object.keys(collections)) renderCreatures(group);
   show("records");
 }
 

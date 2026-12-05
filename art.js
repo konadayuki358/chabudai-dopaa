@@ -1,56 +1,15 @@
-import { CATS, ITEMS, MEN, TUNING, catMotion, clamp } from "./rules.js";
+import { CATS, ITEMS, MEN, PEOPLE, TUNING, encounterMotion, flightCamera, clamp } from "./rules.js";
+import { path, poly, oval, box, curve, lettering } from "./drawing.js";
+import { drawBiker, drawGray, drawStudent, drawUfo, drawUfoBeam, drawWoman } from "./encounter-art.js";
 
 const INK = "#38271d";
 const SKY = "#f9dfa0";
-const JP_FONT = '"Hiragino Kaku Gothic ProN","Noto Sans CJK JP",Meiryo,sans-serif';
 
 const tableImages = Object.fromEntries(["ready", "side"].map(view => {
   const image = new Image();
   image.src = new URL(`./assets/chabudai-${view}.png`, import.meta.url).href;
   return [view, image];
 }));
-
-function path(ctx, fill, stroke, width, trace) {
-  ctx.beginPath();
-  trace(ctx);
-  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
-}
-
-function poly(ctx, points, fill, stroke = null, width = 2) {
-  path(ctx, fill, stroke, width, p => {
-    p.moveTo(...points[0]);
-    for (const point of points.slice(1)) p.lineTo(...point);
-    if (fill) p.closePath();
-  });
-}
-
-function oval(ctx, x, y, rx, ry, fill, stroke = null, width = 2) {
-  path(ctx, fill, stroke, width, p => p.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2));
-}
-
-function box(ctx, x, y, width, height, fill, stroke = null, line = 2) {
-  ctx.fillStyle = fill;
-  ctx.fillRect(x, y, width, height);
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = line; ctx.strokeRect(x, y, width, height); }
-}
-
-function curve(ctx, color, width, trace) {
-  path(ctx, null, color, width, trace);
-}
-
-function lettering(ctx, message, x, y, size, fill, outline = "#fff4cf") {
-  ctx.font = `900 ${size}px ${JP_FONT}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  if (outline) {
-    ctx.lineWidth = Math.max(2, size * .12);
-    ctx.strokeStyle = outline;
-    ctx.strokeText(message, x, y);
-  }
-  ctx.fillStyle = fill;
-  ctx.fillText(message, x, y);
-}
 
 function bowl(ctx, upper, lower, interior, color, tall = false) {
   const bottom = tall ? 20 : 16;
@@ -446,6 +405,13 @@ function drawMan(ctx, type, x, y, scale, age) {
   ctx.restore();
 }
 
+function drawPerson(ctx, id, x, y, scale, age, reducedMotion) {
+  const kind = PEOPLE[id].group;
+  if (kind === "women") drawWoman(ctx, id, x, y, scale, age);
+  else if (kind === "students") drawStudent(ctx, id, x, y - 3 * scale, scale, age, reducedMotion);
+  else drawMan(ctx, id, x, y, scale, age);
+}
+
 function neighborhood(ctx, width, height, floor, offset) {
   const gradient = ctx.createLinearGradient(0, 0, 0, floor);
   gradient.addColorStop(0, "#f0ba79");
@@ -555,9 +521,15 @@ export function creatureIcon(canvas, group, id) {
   ctx.scale(scale, scale);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  oval(ctx, 27, 27, 24, 24, group === "men" && MEN[id].rare ? "#ffda79" : "#f5e6b9");
-  if (group === "men") drawMan(ctx, id, 27, 49, .50, -1);
-  else drawCat(ctx, id, 24, 39, .66);
+  oval(ctx, 27, 27, 24, 24, PEOPLE[id]?.rare ? "#ffda79" : "#f5e6b9");
+  if (group === "cats") drawCat(ctx, id, 24, 39, .66);
+  else if (group === "bikes") drawBiker(ctx, 27, 43, .48);
+  else if (group === "ufos") {
+    if (id !== "gray") drawUfoBeam(ctx, 27, 19, 43, .9, .42);
+    drawUfo(ctx, 27, 19, .44);
+    if (id === "gray") drawGray(ctx, 27, 47, .48);
+    if (id === "collect") drawMan(ctx, "paper", 27, 45, .26, -1);
+  } else drawPerson(ctx, id, 27, 49, .47, -1, true);
 }
 
 function catEntrance(ctx, toX, floor, cat, motion, scale, lane, reducedMotion) {
@@ -577,6 +549,66 @@ function catEntrance(ctx, toX, floor, cat, motion, scale, lane, reducedMotion) {
   }
 }
 
+function ufoStaging(toX, ground, event, motion, scale) {
+  const { progress, distance, lift = 0 } = motion;
+  const fadeIn = clamp(progress / .18, 0, 1);
+  const depart = clamp((progress - .82) / .18, 0, 1);
+  const target = toX(event.x + distance);
+  return {
+    x: target + (1 - fadeIn) * 88 * scale + depart * 32 * scale + lift * 14 * scale,
+    y: ground - (159 + (1 - fadeIn) * 88 + depart * 98) * scale,
+    opacity: fadeIn * (1 - depart),
+    beam: clamp((progress - .17) / .12, 0, 1) * (1 - depart),
+  };
+}
+
+function showEncounter(ctx, toX, ground, encounter, motion, scale, lane, ufo, reducedMotion) {
+  if (encounter.group === "cats") {
+    catEntrance(ctx, toX, ground + 4, encounter, motion, scale, lane, reducedMotion);
+    return;
+  }
+
+  const { progress, moving, distance } = motion;
+  const target = toX(encounter.x + distance);
+  if (ufo) {
+    ctx.save();
+    ctx.globalAlpha = ufo.opacity;
+    drawUfo(ctx, ufo.x, ufo.y, scale);
+    ctx.restore();
+  }
+  if (encounter.id === "gray") {
+    const groundAt = clamp((progress - .07) / .26, 0, 1);
+    const takeoff = clamp((progress - .78) / .18, 0, 1);
+    const walk = reducedMotion ? 0 : progress * 35;
+    const x = target - (57 - groundAt * 32) * scale + takeoff * 9 * scale;
+    const y = ground - (1 - groundAt + takeoff) * 120 * scale;
+    ctx.save();
+    ctx.globalAlpha = clamp(progress / .09, 0, 1) * (1 - takeoff);
+    drawGray(ctx, x, y, scale, walk, moving ? .92 : 0);
+    ctx.restore();
+  }
+  if (encounter.group === "bikes") {
+    const approach = clamp(progress / encounter.motionStart, 0, 1);
+    const exit = clamp((progress - encounter.motionStart) / (1 - encounter.motionStart), 0, 1);
+    const x = toX(encounter.x) + (-170 + approach * 127 + exit * 270) * scale;
+    ctx.save();
+    ctx.globalAlpha = 1 - exit ** 5;
+    drawBiker(ctx, x, ground, scale, reducedMotion ? 0 : progress * 39);
+    ctx.restore();
+    if (progress >= encounter.motionStart && progress < .52) {
+      lettering(ctx, "コツン！", toX(encounter.x) + 13, ground - 56 * scale, 16, "#8c4432");
+    }
+  }
+  if (encounter.extra && progress >= encounter.motionEnd - .13) {
+    lettering(ctx, `+${encounter.extra}m`, target, ground - 46 * scale - motion.height * 17, 18, "#903724");
+  }
+  if (encounter.id === "collect" && progress > .53) {
+    const x = toX(encounter.x);
+    burst(ctx, x, ground - 96 * scale, 43, 19, "#fcdf80", .79);
+    lettering(ctx, `+${encounter.bonus}点`, x, ground - 95 * scale, 15, "#853c27", null);
+  }
+}
+
 export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
   const unit = width / 420;
   const h = height / unit;
@@ -593,25 +625,30 @@ export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
       angle: pose.angle + (end.angle - pose.angle) * blend, resting: pose.resting,
     };
   });
-  const motion = catMotion(run.cat, elapsed);
-  if (motion) {
-    const moving = positions[run.cat.index];
+  const encounter = run.encounter;
+  const motion = encounterMotion(encounter, elapsed);
+  if (motion && encounter.index !== undefined) {
+    const moving = positions[encounter.index];
     moving.x += motion.distance;
-    moving.angle += motion.distance * 1.6;
-    moving.resting = !motion.pushing;
+    moving.y += motion.height;
+    moving.angle += motion.spin;
+    moving.resting = !motion.moving;
   }
-  const closest = Math.min(...positions.map(pose => pose.x));
-  const farthest = Math.max(...positions.map(pose => pose.x));
-  const pxPerMeter = clamp(306 / Math.max(1, farthest - closest + 3), 2.9, 16);
-  let left = (closest + farthest) / 2 - (83 + 121 * Math.min(progress * 4, 1)) / pxPerMeter;
+  const virtualCamera = flightCamera(positions.map(pose => pose.x), progress);
+  let { left, pxPerMeter } = virtualCamera;
   if (motion) {
     const focus = clamp(motion.progress / .29, 0, 1);
-    const target = run.cat.x + motion.distance * .44;
-    left += (target - 221 / pxPerMeter - left) * focus;
+    const movingTarget = encounter.x + motion.distance * (encounter.group === "bikes" ? .91 : .71);
+    const normalCenter = left + 204 / pxPerMeter;
+    if (encounter.group === "bikes") pxPerMeter = Math.min(pxPerMeter, pxPerMeter + (10 - pxPerMeter) * focus);
+    left = normalCenter + (movingTarget - normalCenter) * focus - (204 + focus * 9) / pxPerMeter;
   }
   const toX = distance => (distance - left) * pxPerMeter;
   const floor = h * .77;
   const spriteScale = .83 + .17 * (pxPerMeter / 16);
+  const lane = run.bodies[encounter?.index]?.lane ?? 0;
+  const encounterGround = floor - 4 + lane * spriteScale;
+  const ufo = motion && encounter.group === "ufos" ? ufoStaging(toX, encounterGround, encounter, motion, spriteScale) : null;
   const heightScale = clamp(h * .052, 22, 36);
 
   ctx.save();
@@ -619,6 +656,7 @@ export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   neighborhood(ctx, 420, h, floor, left * pxPerMeter);
+  if (ufo) drawUfoBeam(ctx, ufo.x, ufo.y, encounterGround, ufo.beam, spriteScale);
   const markerStep = pxPerMeter > 8 ? 10 : 20;
   for (let distance = Math.max(0, Math.ceil(left / markerStep) * markerStep); toX(distance) < 440; distance += markerStep) {
     const x = toX(distance);
@@ -629,9 +667,18 @@ export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
     const x = toX(person.x);
     if (x < -70 || x > 490) continue;
     const hitAge = person.hit ? (timelineFrame - person.hit.tick) * run.duration / (run.frames.length - 1) / 1000 : -1;
-    drawMan(ctx, person.id, x, floor - 4, spriteScale, hitAge);
-    if (MEN[person.id].rare && hitAge < 0) {
-      lettering(ctx, "レア", x, floor - 103 * spriteScale, 12, "#7d482d");
+    const beingCollected = motion && encounter.person === person.id;
+    if (beingCollected) {
+      ctx.save();
+      ctx.globalAlpha = 1 - clamp((motion.progress - .84) / .16, 0, 1);
+      drawPerson(ctx, person.id, x + motion.lift * 23 * spriteScale, floor - 4 - motion.lift * 153 * spriteScale, spriteScale, -1, reducedMotion);
+      ctx.restore();
+    } else {
+      const fartherBack = PEOPLE[person.id].group === "students" ? 27 * spriteScale : 0;
+      drawPerson(ctx, person.id, x, floor - 4 - fartherBack, spriteScale, hitAge, reducedMotion);
+      if (PEOPLE[person.id].rare && hitAge < 0) {
+        lettering(ctx, "レア", x, floor - 115 * spriteScale, 12, "#7d482d");
+      }
     }
   }
   for (const [index, pose] of positions.entries()) {
@@ -666,14 +713,16 @@ export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
     if (event.type === "land" && age < .44) {
       landing(ctx, event, x, floor - 4 + event.lane * spriteScale, age, spriteScale);
     } else if (event.type === "hit") {
-      const y = floor - 91 * spriteScale - 31 * age;
-      burst(ctx, x, y, 36, 18, "#fcdb78", .80);
-      lettering(ctx, `+${MEN[event.id].bonus}点`, x, y + 1, 15, "#932f23", null);
+      const person = PEOPLE[event.id];
+      const breeze = person.group === "students";
+      const y = floor - (breeze ? 129 : 103) * spriteScale - 32 * age;
+      burst(ctx, x, y, 39, 18, breeze ? "#fdf1b7" : "#fcdb78", .80);
+      lettering(ctx, `+${person.bonus}点`, x, y + 1, 15, "#932f23", null);
     }
   }
 
   if (motion) {
-    catEntrance(ctx, toX, floor, run.cat, motion, spriteScale, run.bodies[run.cat.index].lane, reducedMotion);
+    showEncounter(ctx, toX, encounterGround, encounter, motion, spriteScale, lane, ufo, reducedMotion);
   }
 
   if (elapsed < 410) {
@@ -690,17 +739,26 @@ export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
   return positions;
 }
 
-export function drawResultArt(canvas, type, cat) {
+export function drawResultArt(canvas, type, encounter) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   burst(ctx, 113, 83, 81, 60, "#ffda7b");
-  if (cat) {
-    drawCat(ctx, cat.id, 107, 108, 1.46, .7, .5);
-    sprite(ctx, cat.item, 161, 94, .71, .33);
+  if (encounter?.group === "cats") {
+    drawCat(ctx, encounter.id, 107, 108, 1.46, .7, .5);
+    sprite(ctx, encounter.item, 161, 94, .71, .33);
+  } else if (encounter?.group === "ufos") {
+    if (encounter.id !== "gray") drawUfoBeam(ctx, 114, 61, 123, .9, .9);
+    drawUfo(ctx, 114, 61, 1.1);
+    if (encounter.id === "gray") drawGray(ctx, 111, 128, 1.03);
+    if (encounter.id === "collect") drawMan(ctx, encounter.person, 117, 133, .71, -1);
+    if (encounter.item) sprite(ctx, encounter.item, 151, 112, .67, .24);
+  } else if (encounter?.group === "bikes") {
+    drawBiker(ctx, 106, 126, 1.17, .67);
+    sprite(ctx, encounter.item, 160, 72, .63, .6);
   } else if (type) {
-    drawMan(ctx, type, 113, 129, 1.15, .24);
+    drawPerson(ctx, type, 113, 132, 1.12, .24, true);
   } else {
     sprite(ctx, "table", 116, 81, .82, -.43);
     sprite(ctx, "sticks", 74, 43, .73, -.55);

@@ -48,8 +48,10 @@
         <div class="sheet">
           <div class="list-head" aria-hidden="true"><span>飛んだもの</span><span>飛距離</span><span>得点</span></div>
           <ul id="result-items" class="entries"></ul>
-          <div class="bonus"><div><strong>おじさんボーナス</strong><p id="bonus-detail" hidden></p></div><strong id="bonus-score"></strong></div>
-          <div id="cat-bonus" class="bonus cat-bonus" hidden><div><strong>猫ボーナス</strong><p id="cat-detail"></p></div><strong id="cat-score"></strong></div>
+          <div id="bonus-row" class="bonus"><div><strong>おじさんボーナス</strong><p id="bonus-detail" hidden></p></div><strong id="bonus-score"></strong></div>
+          <div id="women-bonus-row" class="bonus" hidden><div><strong>おばさんボーナス</strong><p id="women-bonus-detail"></p></div><strong id="women-bonus-score"></strong></div>
+          <div id="students-bonus-row" class="bonus" hidden><div><strong>風のボーナス</strong><p id="students-bonus-detail"></p></div><strong id="students-bonus-score"></strong></div>
+          <div id="encounter-row" class="bonus encounter-row" hidden><div><strong id="encounter-title"></strong><p id="encounter-detail"></p></div><strong id="encounter-score"></strong></div>
         </div>
         <nav class="result-actions" aria-label="結果画面のメニュー">
           <button type="button" class="button primary" id="again">もう一投 <span aria-hidden="true">↗</span></button>
@@ -79,6 +81,18 @@
         <h3 class="collection-title">猫図鑑</h3>
         <p class="collection-empty" id="empty-cats">猫が登場すると登録されます。</p>
         <ul id="record-cats" class="entries sheet" hidden></ul>
+        <h3 class="collection-title">おばさん図鑑</h3>
+        <p class="collection-empty" id="empty-women">おばさんボーナスを獲得すると登録されます。</p>
+        <ul id="record-women" class="entries sheet" hidden></ul>
+        <h3 class="collection-title">女子高生図鑑</h3>
+        <p class="collection-empty" id="empty-students">風のボーナスを獲得すると登録されます。</p>
+        <ul id="record-students" class="entries sheet" hidden></ul>
+        <h3 class="collection-title">ヤンキー図鑑</h3>
+        <p class="collection-empty" id="empty-bikes">バイクの兄ちゃんが来ると登録されます。</p>
+        <ul id="record-bikes" class="entries sheet" hidden></ul>
+        <h3 class="collection-title">UFO図鑑</h3>
+        <p class="collection-empty" id="empty-ufos">見たアクションがそれぞれ登録されます。</p>
+        <ul id="record-ufos" class="entries sheet" hidden></ul>
       </div>
     </section>
     <section id="options" class="page" hidden aria-labelledby="options-title">

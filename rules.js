@@ -20,6 +20,30 @@ export const MEN = {
   lucky:  { name: "福引おじさん", prop: "lucky", color: "#d79635", bonus: 120, reaction: "金の玉が出て、自分で拍手。", rare: true },
 };
 
+export const WOMEN = {
+  pink: { name: "ピンクのおばさん", color: "#c96285", hair: "#533626", bonus: 75, reaction: "ネギだけ先に帰った。", group: "women" },
+  green: { name: "緑のおばさん", color: "#648c55", hair: "#594438", bonus: 85, reaction: "ネギ、袋から緊急脱出。", group: "women" },
+  leopard: { name: "ヒョウ柄のおばさん", color: "#d6984e", hair: "#754d35", bonus: 105, reaction: "お買い物袋からネギが一本。", group: "women", rare: true },
+};
+
+export const STUDENTS = {
+  blonde: { name: "金髪の女子高生", hair: "#dca555", ribbon: "#be534e", bonus: 200, reaction: "リボンが風に敬礼した。", group: "students" },
+  brown: { name: "茶髪の女子高生", hair: "#915739", ribbon: "#896380", bonus: 185, reaction: "いまの、ものすごい風。", group: "students" },
+  blackHair: { name: "黒髪の女子高生", hair: "#3f3841", ribbon: "#b95354", bonus: 180, reaction: "風だけ全力で通り過ぎた。", group: "students" },
+};
+
+export const PEOPLE = { ...MEN, ...WOMEN, ...STUDENTS };
+
+export const UFOS = {
+  beam: { name: "光で運ぶ", title: "UFOが光で運ぶ！", extra: 13, bonus: 0, duration: 1600, motionStart: .36, motionEnd: .66, reaction: "UFO、そっと置き配。" },
+  gray: { name: "グレイがひと押し", title: "グレイが降りてきた！", extra: 9, bonus: 0, duration: 1650, motionStart: .36, motionEnd: .72, reaction: "宇宙から、ひと押し。" },
+  collect: { name: "おじさん回収", title: "UFOがおじさんを回収！", bonus: 145, duration: 1500, motionStart: .31, motionEnd: .85, reaction: "おじさん、持ち物ごと浮いてった。" },
+};
+
+export const BIKERS = {
+  biker: { name: "バイクの兄ちゃん", title: "バイクの兄ちゃんがきた！", extra: 28, bonus: 0, duration: 1450, motionStart: .32, motionEnd: .83, reaction: "コツンの割に、よく飛んだ。" },
+};
+
 export const CATS = {
   calico: { name: "三毛猫", fur: "#fff1d2", patch: "#c87843", bonus: 30, extra: 3 },
   black:  { name: "黒猫", fur: "#4b4848", patch: "#655e60", bonus: 60, extra: 5 },
@@ -43,7 +67,15 @@ export const TUNING = {
   secondManChance: .68,
   thirdManChance: .22,
   rareManChance: .04,
+  womanChance: .08,
+  leopardChance: .12,
+  studentChance: .035,
+  breezeMinSpeed: 3.2,
+  breezeHeight: 3.65,
+  breezeRadius: 1.50,
   catChance: .22,
+  ufoChance: .12,
+  bikeChance: .14,
   catDurationMs: 1500,
   catPushStart: .33,
   catPushEnd: .74,
@@ -62,6 +94,8 @@ const REGULAR = [...STARTER, "plate", "cup"];
 const RARE = ["phone", "cat", "daruma"];
 const MAN_TYPES = Object.keys(MEN).filter(id => !MEN[id].rare);
 const RARE_MAN_TYPES = Object.keys(MEN).filter(id => MEN[id].rare);
+const WOMAN_TYPES = Object.keys(WOMEN).filter(id => !WOMEN[id].rare);
+const STUDENT_TYPES = Object.keys(STUDENTS);
 const CAT_TYPES = Object.keys(CATS);
 const CAT_TARGETS = new Set(["sticks", "rice", "soup", "plate", "cup"]);
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -93,30 +127,100 @@ export function chargeLevel(heldMs) {
   return clamp(heldMs / TUNING.chargeMaxMs, 0, 1);
 }
 
-function drawMen(quantity, random) {
-  const regular = [...MAN_TYPES];
-  const rare = [...RARE_MAN_TYPES];
+function takeAt(pool, fraction) {
+  return pool.splice(Math.floor(fraction * pool.length), 1)[0];
+}
+
+function drawPeople(quantity, random) {
+  const men = [...MAN_TYPES];
+  const rareMen = [...RARE_MAN_TYPES];
+  const women = [...WOMAN_TYPES];
+  const students = [...STUDENT_TYPES];
+  let leopardAvailable = true;
   return Array.from({ length: quantity }, () => {
     const roll = random();
-    const chance = rare.length ? TUNING.rareManChance : 0;
-    if (roll < chance) return rare.splice(Math.floor(roll / chance * rare.length), 1)[0];
-    return regular.splice(Math.floor((roll - chance) / (1 - chance) * regular.length), 1)[0];
+    const studentChance = students.length ? TUNING.studentChance : 0;
+    const womanChance = women.length || leopardAvailable ? TUNING.womanChance : 0;
+    if (roll < studentChance) return takeAt(students, roll / studentChance);
+    if (roll < studentChance + womanChance) {
+      const fraction = (roll - studentChance) / womanChance;
+      const leopardChance = leopardAvailable ? (women.length ? TUNING.leopardChance : 1) : 0;
+      if (fraction < leopardChance) {
+        leopardAvailable = false;
+        return "leopard";
+      }
+      return takeAt(women, (fraction - leopardChance) / (1 - leopardChance));
+    }
+    const fraction = (roll - studentChance - womanChance) / (1 - studentChance - womanChance);
+    const rareChance = rareMen.length ? TUNING.rareManChance : 0;
+    if (fraction < rareChance) return takeAt(rareMen, fraction / rareChance);
+    return takeAt(men, (fraction - rareChance) / (1 - rareChance));
   });
 }
 
-function planCat(bodies, startAt, random) {
-  const targets = bodies.map((body, index) => ({ body, index })).filter(({ body }) => CAT_TARGETS.has(body.id) && body.resting);
-  if (!targets.length || random() >= TUNING.catChance) return null;
-  const id = CAT_TYPES[Math.floor(random() * CAT_TYPES.length)];
-  const { body, index } = targets[Math.floor(random() * targets.length)];
-  return { id, item: body.id, index, x: body.x, startAt, endAt: startAt + TUNING.catDurationMs, ...CATS[id] };
+export function flightCamera(xs, progress) {
+  const closest = Math.min(...xs);
+  const farthest = Math.max(...xs);
+  const pxPerMeter = clamp(306 / Math.max(1, farthest - closest + 3), 2.9, 16);
+  const left = (closest + farthest) / 2 - (83 + 121 * Math.min(progress * 4, 1)) / pxPerMeter;
+  return { left, pxPerMeter };
 }
 
-export function catMotion(cat, elapsed) {
-  if (!cat || elapsed < cat.startAt) return null;
-  const progress = clamp((elapsed - cat.startAt) / (cat.endAt - cat.startAt), 0, 1);
-  const t = clamp((progress - TUNING.catPushStart) / (TUNING.catPushEnd - TUNING.catPushStart), 0, 1);
-  return { progress, distance: cat.extra * (1 - (1 - t) ** 2), pushing: t > 0 && t < 1 };
+function planEncounter(bodies, people, startAt, random) {
+  const roll = random();
+  const targets = bodies.flatMap((body, index) => body.resting ? [{ body, index }] : []);
+  const small = targets.filter(({ body }) => CAT_TARGETS.has(body.id));
+  const pick = pool => pool[Math.floor(random() * pool.length)];
+  const onObject = (group, id, spec, pool) => {
+    const { body, index } = pick(pool);
+    return { ...spec, group, id, item: body.id, index, x: body.x, startAt, endAt: startAt + spec.duration };
+  };
+
+  if (roll < TUNING.catChance && small.length) {
+    const id = pick(CAT_TYPES);
+    const cat = CATS[id];
+    return onObject("cats", id, {
+      ...cat, title: `${cat.name}がきた！`, duration: TUNING.catDurationMs,
+      motionStart: TUNING.catPushStart, motionEnd: TUNING.catPushEnd, reaction: "猫がひと押し。",
+    }, small);
+  }
+  if (roll >= TUNING.catChance && roll < TUNING.catChance + TUNING.ufoChance && targets.length) {
+    const { left, pxPerMeter } = flightCamera(bodies.map(body => body.x), 1);
+    const onScreen = people.filter(person => {
+      const x = (person.x - left) * pxPerMeter;
+      return MEN[person.id] && x >= 17 && x <= 403;
+    });
+    const id = pick(onScreen.length ? ["beam", "gray", "collect"] : ["beam", "gray"]);
+    const spec = UFOS[id];
+    if (id === "collect") {
+      const person = pick(onScreen);
+      return { ...spec, group: "ufos", id, person: person.id, x: person.x, startAt, endAt: startAt + spec.duration };
+    }
+    return onObject("ufos", id, spec, small.length ? small : targets);
+  }
+  const bikeFrom = TUNING.catChance + TUNING.ufoChance;
+  if (roll >= bikeFrom && roll < bikeFrom + TUNING.bikeChance && targets.length) {
+    return onObject("bikes", "biker", BIKERS.biker, small.length ? small : targets);
+  }
+  return null;
+}
+
+export function encounterMotion(encounter, elapsed) {
+  if (!encounter || elapsed < encounter.startAt) return null;
+  const progress = clamp((elapsed - encounter.startAt) / (encounter.endAt - encounter.startAt), 0, 1);
+  const portion = (start, end) => clamp((progress - start) / (end - start), 0, 1);
+  const travel = portion(encounter.motionStart, encounter.motionEnd);
+  const easeOut = 1 - (1 - travel) ** 2;
+  const moving = travel > 0 && travel < 1;
+  if (encounter.id === "collect") return { progress, distance: 0, lift: easeOut, height: 0, spin: 0, moving: false };
+  if (encounter.id === "beam") {
+    const height = 2.35 * portion(.22, .38) * (1 - portion(.64, .81));
+    return { progress, distance: encounter.extra * travel, height, spin: 0, moving: moving || height > 0 };
+  }
+  if (encounter.id === "biker") {
+    return { progress, distance: encounter.extra * travel, height: Math.sin(Math.PI * travel) * 3.1, spin: travel * Math.PI * 4, moving };
+  }
+  return { progress, distance: encounter.extra * easeOut, height: 0, spin: encounter.extra * easeOut * 1.6, moving };
 }
 
 export function simulateThrow(load, strength, random = Math.random) {
@@ -141,7 +245,7 @@ export function simulateThrow(load, strength, random = Math.random) {
     return body.vx * airtime;
   }));
   const peopleCount = 1 + Number(random() < TUNING.secondManChance) + Number(random() < TUNING.thirdManChance);
-  const people = drawMen(peopleCount, random).map((id, index) => ({
+  const people = drawPeople(peopleCount, random).map((id, index) => ({
     id,
     x: flightReach * ([.25, .91, 1.46][index] + random() * [1.12, .60, .43][index]) + 2.4,
     hit: null,
@@ -189,12 +293,14 @@ export function simulateThrow(load, strength, random = Math.random) {
 
       for (const person of people) {
         if (person.hit || body.vx < .8) continue;
-        const radius = .46 + body.radius;
-        if (previousX > person.x + radius || body.x < person.x - radius) continue;
-        if (Math.min(previousY, body.y) > 2.16 + body.radius) continue;
-        person.hit = { tick, item: body.id };
+        const breeze = PEOPLE[person.id].group === "students";
+        if (breeze && (body.grounded || body.vx < TUNING.breezeMinSpeed)) continue;
+        const radius = (breeze ? TUNING.breezeRadius : .46) + body.radius;
+        const height = (breeze ? TUNING.breezeHeight : 2.16) + body.radius;
+        if (previousX > person.x + radius || body.x < person.x - radius || Math.min(previousY, body.y) > height) continue;
+        person.hit = { tick, item: body.id, breeze };
         events.push({ type: "hit", tick, x: person.x, id: person.id });
-        body.vx *= .92;
+        if (!breeze) body.vx *= .92;
       }
     }
     frames.push(snapshot());
@@ -202,23 +308,23 @@ export function simulateThrow(load, strength, random = Math.random) {
   }
 
   const hits = people.filter(person => person.hit).sort((a, b) => a.hit.tick - b.hit.tick);
-  const bonus = hits.reduce((sum, person) => sum + MEN[person.id].bonus, 0);
+  const bonus = hits.reduce((sum, person) => sum + PEOPLE[person.id].bonus, 0);
   const duration = clamp((frames.length - 1) * 1000 / TUNING.ticksPerSecond / 1.23, TUNING.minFlightMs, TUNING.maxFlightMs);
   const lastHit = hits.at(-1);
   const endReaction = lastHit ? lastHit.hit.tick * duration / (frames.length - 1) + TUNING.reactionMs + TUNING.reactionHoldMs : 0;
   const settledAt = Math.max(duration + TUNING.resultPauseMs, endReaction);
-  const cat = planCat(bodies, settledAt, random);
+  const encounter = planEncounter(bodies, people, settledAt, random);
 
   const rows = bodies.map((body, index) => {
-    const extra = cat?.index === index ? cat.extra : 0;
+    const extra = encounter?.index === index ? encounter.extra : 0;
     const distance = Math.max(0, Math.round(body.x + extra));
     const item = ITEMS[body.id];
     return { id: body.id, distance, points: item.base + distance * item.points };
   });
   return {
-    bodies, people, events, frames, rows, hits, bonus, duration, cat,
-    resultAt: cat?.endAt ?? settledAt,
-    total: rows.reduce((sum, row) => sum + row.points, bonus + (cat?.bonus ?? 0)),
+    bodies, people, events, frames, rows, hits, bonus, duration, encounter,
+    resultAt: encounter?.endAt ?? settledAt,
+    total: rows.reduce((sum, row) => sum + row.points, bonus + (encounter?.bonus ?? 0)),
   };
 }
 
@@ -241,7 +347,13 @@ export function recordResult(stats, run) {
   stats.throws += 1;
   stats.scoreTotal += run.total;
   stats.scoreBest = Math.max(stats.scoreBest, run.total);
-  for (const { id } of run.hits) stats.men[id] = (stats.men[id] ?? 0) + 1;
-  if (run.cat) stats.cats[run.cat.id] = (stats.cats[run.cat.id] ?? 0) + 1;
+  for (const { id } of run.hits) {
+    const collection = stats[PEOPLE[id].group ?? "men"];
+    collection[id] = (collection[id] ?? 0) + 1;
+  }
+  if (run.encounter) {
+    const { group, id } = run.encounter;
+    stats[group][id] = (stats[group][id] ?? 0) + 1;
+  }
   return rows;
 }
