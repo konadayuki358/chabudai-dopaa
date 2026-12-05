@@ -1,4 +1,4 @@
-const VERSION = "1.0.0";
+const VERSION = "1.0.0-install.1";
 const PREFIX = `chabudai-dopaa:${self.registration.scope}:`;
 const CACHE = PREFIX + VERSION;
 const entry = new URL("./index.html", self.registration.scope).href;
