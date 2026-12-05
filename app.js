@@ -1,10 +1,13 @@
-import { ITEMS, MEN, TUNING, getStrength, setTable, simulateThrow, recordThrow } from "./rules.js";
-import { drawRoom, drawFlight, drawResultArt, itemIcon } from "./art.js";
+import { CATS, ITEMS, MEN, TUNING, chargeLevel, getStrength, setTable, simulateThrow, recordResult } from "./rules.js";
+import { drawRoom, drawFlight, drawResultArt, itemIcon, creatureIcon, onTable } from "./art.js";
 
 const $ = id => document.getElementById(id);
 const game = $("game");
 const scene = $("scene");
 const canvas = $("art");
+const charge = $("charge");
+const chargeBar = $("charge-bar");
+const flightLabel = $("flight-label");
 const ctx = canvas.getContext("2d");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const number = new Intl.NumberFormat("ja-JP");
@@ -13,7 +16,10 @@ const screens = ["room", "flight", "result", "records", "options"];
 const titles = { result: "result-title", records: "records-title", options: "options-title" };
 
 function freshSave() {
-  return { throws: 0, playMs: 0, taps: 0, items: 0, distance: 0, records: {}, sound: false };
+  return {
+    throws: 0, playMs: 0, taps: 0, items: 0, distance: 0, records: {}, sound: false,
+    scoreTotal: 0, scoreBest: 0, men: {}, cats: {},
+  };
 }
 
 function readSave() {
@@ -48,6 +54,7 @@ let sessionRecorded = false;
 let load = [];
 let flight = null;
 let flightStart = 0;
+let catAnnounced = false;
 let nextSoundEvent = 0;
 let lastLandingSound = -Infinity;
 let roomFrame = -Infinity;
@@ -114,6 +121,7 @@ function enterRoom() {
   $("room-items").textContent = load.map(id => ITEMS[id].name).join(" ・ ");
   scene.setAttribute("aria-label", "ちゃぶ台の間。上にスワイプ。キーボードでは上矢印またはスペースで投げます。");
   $("hint").hidden = true;
+  charge.hidden = true;
   armHint();
   roomFrame = -Infinity;
   show("room");
@@ -131,16 +139,20 @@ function prepareLiveDisplay() {
   $("live-distances").replaceChildren(...liveMeters.map(meter => meter.entry));
 }
 
-function startThrow(strength) {
+function startThrow(strength, charged = false) {
   if (screen !== "room") return;
   clearTimeout(hintTimer);
   $("hint").hidden = true;
   flight = simulateThrow(load, strength);
   flightStart = performance.now();
+  catAnnounced = false;
+  charge.hidden = true;
+  flightLabel.textContent = charged ? "チャージ投げ" : "飛行中";
+  flightLabel.classList.toggle("special", charged);
   nextSoundEvent = 0;
   lastLandingSound = -Infinity;
   prepareLiveDisplay();
-  scene.setAttribute("aria-label", "飛行中");
+  scene.setAttribute("aria-label", flightLabel.textContent);
   show("flight");
   void readyAudio().then(() => {
     if (screen !== "flight") return;
@@ -179,13 +191,24 @@ function resizeCanvas() {
   return { width, height };
 }
 
+function updateCharge(now) {
+  const aiming = pointer?.onTable && !pointer.multitouch;
+  const held = aiming ? (pointer.motionAt ?? now) - pointer.time : 0;
+  charge.hidden = held < TUNING.chargeGaugeMs;
+  if (charge.hidden) return 0;
+  const progress = chargeLevel(held);
+  chargeBar.value = progress;
+  $("charge-status").textContent = progress === 1 ? "チャージ完了！" : "チャージ中";
+  return progress;
+}
+
 function draw(now) {
   raf = 0;
   if (scene.hidden || document.hidden) return;
   if (screen === "room") {
     if (now - roomFrame >= 33) {
       const { width, height } = resizeCanvas();
-      drawRoom(ctx, width, height, load, now, reducedMotion.matches);
+      drawRoom(ctx, width, height, load, now, reducedMotion.matches, updateCharge(now));
       roomFrame = now;
     }
   } else {
@@ -193,6 +216,14 @@ function draw(now) {
     if (elapsed >= flight.resultAt) {
       finishThrow();
       return;
+    }
+    if (flight.cat && elapsed >= flight.cat.startAt && !catAnnounced) {
+      catAnnounced = true;
+      flightLabel.textContent = `${flight.cat.name}がきた！`;
+      flightLabel.classList.add("special");
+      scene.setAttribute("aria-label", flightLabel.textContent);
+      tone(500, 715, .15, .085);
+      tone(640, 400, .23, .075, "triangle", .10);
     }
     const { width, height } = resizeCanvas();
     const poses = drawFlight(ctx, width, height, flight, elapsed, reducedMotion.matches);
@@ -217,7 +248,7 @@ function queueDraw() {
   if (!raf && !document.hidden) raf = requestAnimationFrame(draw);
 }
 
-function makeItemHeading(id, badges = []) {
+function makeHeading(label, drawIcon, badges = []) {
   const header = document.createElement("div");
   header.className = "item-main";
   const image = document.createElement("canvas");
@@ -225,12 +256,12 @@ function makeItemHeading(id, badges = []) {
   image.width = 54;
   image.height = 54;
   image.setAttribute("aria-hidden", "true");
-  itemIcon(image, id);
+  drawIcon(image);
   const text = document.createElement("div");
   text.className = "item-text";
   const name = document.createElement("strong");
   name.className = "item-name";
-  name.textContent = ITEMS[id].name;
+  name.textContent = label;
   text.append(name);
   if (badges.length) {
     const group = document.createElement("span");
@@ -247,6 +278,10 @@ function makeItemHeading(id, badges = []) {
   return header;
 }
 
+function makeItemHeading(id, badges = []) {
+  return makeHeading(ITEMS[id].name, canvas => itemIcon(canvas, id), badges);
+}
+
 function span(label, className = "") {
   const node = document.createElement("span");
   node.className = className;
@@ -258,8 +293,7 @@ function finishThrow() {
   if (screen !== "flight") return;
   let rows;
   commit(data => {
-    rows = recordThrow(data, flight.rows);
-    data.throws += 1;
+    rows = recordResult(data, flight);
   });
   sessionRecorded = true;
   $("result-items").replaceChildren(...rows.map(row => {
@@ -281,13 +315,20 @@ function finishThrow() {
     `${MEN[person.id].name}に${ITEMS[person.hit.item].name}が当たった（+${MEN[person.id].bonus}点）`
   ).join(" ／ ");
   $("bonus-detail").hidden = !flight.hits.length;
+  const cat = flight.cat;
+  $("cat-bonus").hidden = !cat;
+  if (cat) {
+    $("cat-detail").textContent = `${cat.name}が${ITEMS[cat.item].name}を転がした（+${cat.extra}m）`;
+    $("cat-score").textContent = `+${number.format(cat.bonus)}点`;
+  }
   const firstHit = flight.hits[0];
   const longest = rows.reduce((leader, row) => row.distance > leader.distance ? row : leader);
-  if (firstHit) $("result-line").textContent = MEN[firstHit.id].reaction;
+  if (cat) $("result-line").textContent = "猫がひと押し。";
+  else if (firstHit) $("result-line").textContent = MEN[firstHit.id].reaction;
   else if (longest.distance <= 18) $("result-line").textContent = "ちゃぶ台、ほぼその場で一回転。";
   else if (longest.id === "sticks") $("result-line").textContent = "箸だけ先に帰った。";
   else $("result-line").textContent = `${ITEMS[longest.id].name}が一番遠くまで飛んだ！`;
-  drawResultArt($("result-art"), firstHit?.id);
+  drawResultArt($("result-art"), firstHit?.id, cat);
   show("result");
 }
 
@@ -303,6 +344,26 @@ function refreshStats() {
   $("stat-taps").textContent = `${number.format(stats.taps)}回`;
   $("stat-items").textContent = `${number.format(stats.items)}個`;
   $("stat-distance").textContent = `${number.format(stats.distance)}m`;
+  $("stat-score-total").textContent = `${number.format(stats.scoreTotal)}点`;
+  $("stat-score-best").textContent = `${number.format(stats.scoreBest)}点`;
+}
+
+function renderCreatures(group) {
+  const data = group === "men" ? MEN : CATS;
+  const entries = Object.entries(data).filter(([id]) => stats[group][id] > 0);
+  $(`empty-${group}`).hidden = Boolean(entries.length);
+  const list = $(`record-${group}`);
+  list.hidden = !entries.length;
+  list.replaceChildren(...entries.map(([id, creature]) => {
+    const entry = document.createElement("li");
+    entry.className = "record-item creature";
+    const tag = creature.rare ? [["レア", "badge record"]] : [];
+    entry.append(
+      makeHeading(creature.name, canvas => creatureIcon(canvas, group, id), tag),
+      span(`${group === "men" ? "ボーナス" : "登場"} ${number.format(stats[group][id])}回`),
+    );
+    return entry;
+  }));
 }
 
 function openRecords() {
@@ -320,6 +381,8 @@ function openRecords() {
     );
     return entry;
   }));
+  renderCreatures("men");
+  renderCreatures("cats");
   show("records");
 }
 
@@ -354,9 +417,11 @@ game.addEventListener("pointerdown", event => {
   if (!event.isPrimary) return;
   pointer = {
     id: event.pointerId, x: event.clientX, y: event.clientY,
-    time: performance.now(), travel: 0, screen, multitouch: false,
+    time: performance.now(), travel: 0, motionAt: null, onTable: false, screen, multitouch: false,
   };
   if (screen === "room") {
+    const { left, top, width, height } = scene.getBoundingClientRect();
+    pointer.onTable = onTable(event.clientX - left, event.clientY - top, width, height);
     armHint();
     scene.setPointerCapture(event.pointerId);
   }
@@ -366,27 +431,42 @@ window.addEventListener("pointermove", event => {
   if (event.pointerId !== pointer?.id) return;
   const travel = Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y);
   pointer.travel = Math.max(pointer.travel, travel);
+  if (travel >= TUNING.chargeSlopPx) pointer.motionAt ??= performance.now();
 }, { passive: true });
 
 window.addEventListener("pointerup", event => {
   if (event.pointerId !== pointer?.id) return;
   const start = pointer;
   pointer = null;
+  charge.hidden = true;
   if (start.multitouch) return;
   const rise = start.y - event.clientY;
   const across = event.clientX - start.x;
+  const now = performance.now();
+  const held = (start.motionAt ?? now) - start.time;
+  const charged = start.onTable && held >= TUNING.chargeMinMs;
   if (start.screen === "room" && screen === "room" && rise >= TUNING.swipeMinPx && rise > Math.abs(across) * .80) {
-    startThrow(getStrength(rise, performance.now() - start.time, scene.clientWidth));
-  } else if (Math.max(start.travel, Math.hypot(rise, across)) < 11 && game.contains(event.target)) {
+    const swipeMs = now - (charged ? (start.motionAt ?? now) : start.time);
+    const power = getStrength(rise, swipeMs, scene.clientWidth);
+    startThrow(power + (charged ? chargeLevel(held) * TUNING.chargeBoost : 0), charged);
+  } else if (!charged && Math.max(start.travel, Math.hypot(rise, across)) < 11 && game.contains(event.target)) {
     commit(data => { data.taps += 1; });
     if (screen === "records") refreshStats();
   }
 }, { capture: true });
 
+function clearPointer() {
+  pointer = null;
+  charge.hidden = true;
+}
 window.addEventListener("pointercancel", event => {
-  if (event.pointerId === pointer?.id) pointer = null;
+  if (event.pointerId === pointer?.id) clearPointer();
 });
-window.addEventListener("blur", () => { pointer = null; });
+scene.addEventListener("lostpointercapture", event => {
+  if (event.pointerId === pointer?.id) clearPointer();
+});
+scene.addEventListener("contextmenu", event => event.preventDefault());
+window.addEventListener("blur", clearPointer);
 window.addEventListener("keydown", event => {
   if (screen !== "room" || event.repeat || !["ArrowUp", " ", "Enter"].includes(event.key)) return;
   event.preventDefault();
@@ -397,7 +477,7 @@ function trackVisibility() {
   if (document.hidden) {
     if (visibleSince !== null) commit();
     visibleSince = null;
-    pointer = null;
+    clearPointer();
   } else {
     visibleSince ??= performance.now();
     if (!scene.hidden) queueDraw();

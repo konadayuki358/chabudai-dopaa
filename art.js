@@ -1,8 +1,14 @@
-import { ITEMS, MEN, TUNING, clamp } from "./rules.js";
+import { CATS, ITEMS, MEN, TUNING, catMotion, clamp } from "./rules.js";
 
 const INK = "#38271d";
 const SKY = "#f9dfa0";
 const JP_FONT = '"Hiragino Kaku Gothic ProN","Noto Sans CJK JP",Meiryo,sans-serif';
+
+const tableImages = Object.fromEntries(["ready", "side"].map(view => {
+  const image = new Image();
+  image.src = new URL(`./assets/chabudai-${view}.png`, import.meta.url).href;
+  return [view, image];
+}));
 
 function path(ctx, fill, stroke, width, trace) {
   ctx.beginPath();
@@ -159,12 +165,19 @@ const sprites = {
   },
 };
 
-function sprite(ctx, id, x, y, size, angle = 0) {
+function sprite(ctx, id, x, y, size, angle = 0, view = "side") {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.scale(size, size);
-  sprites[id](ctx);
+  const image = id === "table" ? tableImages[view] : null;
+  if (image?.complete && image.naturalWidth) {
+    const width = 126;
+    const height = width * image.naturalHeight / image.naturalWidth;
+    ctx.drawImage(image, -width / 2, -height * (view === "ready" ? .32 : .5), width, height);
+  } else {
+    sprites[id](ctx);
+  }
   ctx.restore();
 }
 
@@ -233,13 +246,24 @@ function cushion(ctx, x, y, size, tone) {
   ctx.restore();
 }
 
-export function drawRoom(ctx, width, height, load, time, reducedMotion) {
+function roomTable(height) {
+  return { x: 210, y: height * .66, scale: Math.min(1, height / 540) };
+}
+
+export function onTable(x, y, width, height) {
+  const zoom = width / 420;
+  const table = roomTable(height / zoom);
+  const dx = (x / zoom - table.x) / table.scale;
+  const dy = (y / zoom - table.y) / table.scale;
+  return (dx / 166) ** 2 + (dy / 67) ** 2 < 1 ||
+    (Math.abs(dx) > 65 && Math.abs(dx) < 149 && dy >= 36 && dy < 131);
+}
+
+export function drawRoom(ctx, width, height, load, time, reducedMotion, charge = 0) {
   const zoom = width / 420;
   const h = height / zoom;
   const floor = h * .535;
-  const tableY = h * .66;
-  const center = 210;
-  const proportions = Math.min(1, h / 540);
+  const { x: center, y: tableY, scale: proportions } = roomTable(h);
   ctx.save();
   ctx.scale(zoom, zoom);
   ctx.lineJoin = "round";
@@ -269,7 +293,14 @@ export function drawRoom(ctx, width, height, load, time, reducedMotion) {
   cushion(ctx, 97, h * .838, 1.02 * proportions, "#9f684e");
   cushion(ctx, 340, h * .844, .89 * proportions, "#798c63");
   oval(ctx, center + 4, tableY + 43 * proportions, 163 * proportions, 46 * proportions, "#5f5b3a53");
-  sprite(ctx, "table", center, tableY, 2.65 * proportions);
+  if (charge > 0) {
+    const shimmer = reducedMotion ? 1 : .88 + Math.sin(time / 110) * .12;
+    ctx.save();
+    ctx.globalAlpha = shimmer * (.29 + .55 * charge);
+    oval(ctx, center, tableY + 11 * proportions, (169 + 7 * charge) * proportions, 68 * proportions, null, "#ffe493", (3 + 3 * charge) * proportions);
+    ctx.restore();
+  }
+  sprite(ctx, "table", center, tableY, 2.65 * proportions, 0, "ready");
   for (const [index, id] of load.entries()) {
     const spacing = (load.length === 4 ? 63 : 81) * proportions;
     const x = center + (index - (load.length - 1) / 2) * spacing;
@@ -303,6 +334,29 @@ function prop(ctx, type, x, y, angle) {
     }
   } else if (type === "tea") {
     sprite(ctx, "cup", 0, 0, .49);
+  } else if (type === "shogi") {
+    poly(ctx, [[-17, -10], [15, -12], [18, 10], [-17, 11]], "#e8b875", INK, 1.7);
+    for (const x of [-9, 0, 9]) poly(ctx, [[x, -10], [x + 1, 10]], null, "#a67142", 1);
+    poly(ctx, [[-16, -3], [16, -4]], null, "#a67142", 1);
+    poly(ctx, [[-16, 4], [16, 3]], null, "#a67142", 1);
+    poly(ctx, [[-4, 5], [-3, -2], [1, -5], [5, -2], [6, 5]], "#ffdb91", INK, 1);
+  } else if (type === "bonsai") {
+    poly(ctx, [[-14, 3], [14, 3], [10, 12], [-10, 12]], "#bb7250", INK, 1.6);
+    poly(ctx, [[0, 3], [3, -5], [-3, -12], [1, -18]], null, INK, 3);
+    oval(ctx, -8, -12, 9, 4.5, "#6c864e", INK, 1.3);
+    oval(ctx, 7, -8, 9, 4, "#779650", INK, 1.3);
+    oval(ctx, 3, -19, 8, 4.5, "#8ba757", INK, 1.3);
+  } else if (type === "radio") {
+    box(ctx, -15, -9, 30, 20, "#b9c4a8", INK, 1.7);
+    oval(ctx, -7, 2, 5, 5, "#65665c", INK, 1);
+    box(ctx, 1, -4, 10, 5, "#f5d48b", INK, 1);
+    poly(ctx, [[8, -10], [13, -22]], null, INK, 1.5);
+  } else if (type === "lucky") {
+    poly(ctx, [[-12, 12], [12, 12]], null, INK, 3);
+    poly(ctx, [[0, 12], [0, -6]], null, INK, 3);
+    oval(ctx, 0, -5, 14, 12, "#d95037", INK, 1.7);
+    oval(ctx, 0, -5, 8, 7, "#fbd271", INK, 1.5);
+    poly(ctx, [[1, -5], [12, -12], [15, -10]], null, "#6f4d2e", 1.4);
   } else {
     oval(ctx, 0, -4, 12, 13, "#f3ba80", INK, 1.8);
     curve(ctx, "#b85f45", 1.3, p => {
@@ -319,7 +373,8 @@ function drawMan(ctx, type, x, y, scale, age) {
   const man = MEN[type];
   const reactionDuration = TUNING.reactionMs / 1000;
   const reacting = age >= 0 && age < reactionDuration;
-  const hop = reacting ? Math.sin(Math.min(1, age / .49) * Math.PI) * 13 : 0;
+  const jumpHeight = type === "radio" ? 21 : type === "bonsai" ? 5 : 13;
+  const hop = reacting ? Math.sin(Math.min(1, age / .60) * Math.PI) * jumpHeight : 0;
   ctx.save();
   ctx.translate(x, y - hop);
   ctx.scale(scale, scale);
@@ -340,6 +395,23 @@ function drawMan(ctx, type, x, y, scale, age) {
     p.moveTo(-15, -71); p.quadraticCurveTo(-6, -81, 12, -79);
     p.moveTo(-14, -68); p.quadraticCurveTo(-3, -77, 13, -77);
   });
+  if (type === "shogi") {
+    box(ctx, -12, -73, 10, 6, "#fff2c8", INK, 1.15);
+    box(ctx, 2, -73, 10, 6, "#fff2c8", INK, 1.15);
+    poly(ctx, [[-2, -70], [2, -70]], null, INK, 1.2);
+  } else if (type === "radio") {
+    path(ctx, "#efdbb4", INK, 1.3, p => {
+      p.moveTo(-15, -75); p.quadraticCurveTo(0, -68, 15, -75);
+      p.lineTo(14, -80); p.quadraticCurveTo(0, -73, -14, -80); p.closePath();
+    });
+    box(ctx, -6, -55, 12, 11, "#f0e5c2", INK, 1.1);
+  } else if (type === "lucky") {
+    path(ctx, "#ba4131", INK, 1.45, p => {
+      p.moveTo(-17, -77); p.quadraticCurveTo(-15, -94, 14, -90);
+      p.quadraticCurveTo(18, -85, 18, -77); p.closePath();
+    });
+    poly(ctx, [[-7, -81], [7, -81]], null, "#ffdc7d", 2.5);
+  }
   if (reacting) {
     oval(ctx, -6, -70, 2.3, 3, INK);
     oval(ctx, 6, -70, 2.3, 3, INK);
@@ -348,7 +420,21 @@ function drawMan(ctx, type, x, y, scale, age) {
     poly(ctx, [[12, -48], [25, -61]], null, INK, 3);
     oval(ctx, -25, -60, 4.5, 4.5, "#efb87e", INK, 1.3);
     oval(ctx, 25, -61, 4.5, 4.5, "#efb87e", INK, 1.3);
-    prop(ctx, man.prop, 12 + age * 25, -52 - Math.sin(age / reactionDuration * Math.PI) * 78, age * 8);
+    const toss = Math.sin(age / reactionDuration * Math.PI);
+    const delicate = type === "bonsai";
+    prop(ctx, man.prop, delicate ? 10 : 12 + age * 25, -52 - toss * (delicate ? 33 : 78), age * (delicate ? .9 : 8));
+    if (type === "shogi") lettering(ctx, "飛車", -13 - age * 27, -89 - toss * 20, 12, "#785126");
+    if (type === "radio") lettering(ctx, "♪", -23, -87 - toss * 24, 21, "#ab4838");
+    if (type === "bonsai") {
+      oval(ctx, -14 - age * 19, -70 - toss * 15, 3.5, 1.6, "#779650");
+      oval(ctx, 20 + age * 16, -75 - toss * 21, 3.5, 1.6, "#779650");
+    }
+    if (man.rare) {
+      oval(ctx, -20 - 15 * age, -75 - toss * 50, 5, 5, "#f6cf66", INK, 1);
+      for (let i = 0; i < 4; i += 1) {
+        box(ctx, (i - 1.5) * (15 + 12 * age), -84 - toss * (18 + (i % 2) * 17), 4, 4, i % 2 ? "#d95344" : "#ffea95");
+      }
+    }
   } else {
     poly(ctx, [[-9, -70], [-3, -70]], null, INK, 1.5);
     poly(ctx, [[3, -70], [9, -70]], null, INK, 1.5);
@@ -422,6 +508,75 @@ function landing(ctx, event, x, y, age, scale) {
   ctx.restore();
 }
 
+
+function drawCat(ctx, id, x, y, size, step = 0, reach = 0) {
+  const { fur, patch } = CATS[id];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  oval(ctx, 1, 0, 24, 3.2, "#76523b38");
+  const tail = Math.sin(step) * 7;
+  const drawTail = p => { p.moveTo(-17, -16); p.bezierCurveTo(-37, -12 - tail, -37, -32 - tail, -30, -34 - tail); };
+  curve(ctx, INK, 8, drawTail);
+  curve(ctx, patch, 5, drawTail);
+  oval(ctx, -4, -15, 21, 10.5, fur, INK, 1.7);
+  if (id === "calico") {
+    oval(ctx, -12, -16, 7, 7.2, patch);
+    oval(ctx, 3, -19, 5.1, 5.4, "#56423b");
+  }
+  for (const [index, leg] of [-13, 10].entries()) {
+    const shift = Math.sin(step + index * Math.PI) * 5;
+    const endX = leg + shift + (index ? reach * 16 : 0);
+    const endY = index ? -2 - reach * 5 : -2;
+    const foot = [[leg, -10], [endX, endY], [endX + 2, endY]];
+    poly(ctx, foot, null, INK, 6.5);
+    poly(ctx, foot, null, fur, 3.6);
+  }
+  poly(ctx, [[6, -23], [7, -39], [17, -31], [23, -30], [29, -37], [34, -23]], fur, INK, 1.7);
+  if (id === "calico") poly(ctx, [[8, -36], [16, -29], [9, -25]], "#594437");
+  poly(ctx, [[26, -31], [29, -34], [31, -28]], "#db9b91");
+  oval(ctx, 20, -22, 14, 10, fur, INK, 1.75);
+  if (id === "calico") {
+    oval(ctx, 17, -25, 7, 6.1, patch);
+    oval(ctx, 24, -28, 3.9, 2, "#60443b");
+  }
+  const eye = id === "black" ? "#ffda7a" : "#423025";
+  oval(ctx, 18, -24, 1.55, 2.25, eye);
+  oval(ctx, 29, -24, 1.4, 2.1, eye);
+  oval(ctx, 26, -20, 2.4, 1.4, "#d28d82");
+  poly(ctx, [[30, -19], [38, -20]], null, id === "black" ? "#e6cbb1" : INK, .9);
+  poly(ctx, [[30, -17], [38, -16]], null, id === "black" ? "#e6cbb1" : INK, .9);
+  ctx.restore();
+}
+
+export function creatureIcon(canvas, group, id) {
+  const ctx = canvas.getContext("2d");
+  const scale = canvas.width / 54;
+  ctx.scale(scale, scale);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  oval(ctx, 27, 27, 24, 24, group === "men" && MEN[id].rare ? "#ffda79" : "#f5e6b9");
+  if (group === "men") drawMan(ctx, id, 27, 49, .50, -1);
+  else drawCat(ctx, id, 24, 39, .66);
+}
+
+function catEntrance(ctx, toX, floor, cat, motion, scale, lane, reducedMotion) {
+  const { progress, distance, pushing } = motion;
+  const y = floor + 3 + lane * scale;
+  const target = toX(cat.x + distance);
+  const approach = clamp(progress / TUNING.catPushStart, 0, 1);
+  const depart = clamp((progress - TUNING.catPushEnd) / (1 - TUNING.catPushEnd), 0, 1);
+  const step = reducedMotion ? 0 : progress * 31;
+  const exitPixels = depart * 110 * scale;
+  ctx.save();
+  ctx.globalAlpha = 1 - depart ** 3;
+  drawCat(ctx, cat.id, target - (162 - approach * 117) * scale + exitPixels, y, scale, step, pushing ? .78 : 0);
+  ctx.restore();
+  if (progress >= TUNING.catPushStart + .12) {
+    lettering(ctx, `+${cat.extra}m`, target, y - 44, 17, "#903724");
+  }
+}
+
 export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
   const unit = width / 420;
   const h = height / unit;
@@ -438,10 +593,22 @@ export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
       angle: pose.angle + (end.angle - pose.angle) * blend, resting: pose.resting,
     };
   });
+  const motion = catMotion(run.cat, elapsed);
+  if (motion) {
+    const moving = positions[run.cat.index];
+    moving.x += motion.distance;
+    moving.angle += motion.distance * 1.6;
+    moving.resting = !motion.pushing;
+  }
   const closest = Math.min(...positions.map(pose => pose.x));
   const farthest = Math.max(...positions.map(pose => pose.x));
   const pxPerMeter = clamp(306 / Math.max(1, farthest - closest + 3), 2.9, 16);
-  const left = (closest + farthest) / 2 - (83 + 121 * Math.min(progress * 4, 1)) / pxPerMeter;
+  let left = (closest + farthest) / 2 - (83 + 121 * Math.min(progress * 4, 1)) / pxPerMeter;
+  if (motion) {
+    const focus = clamp(motion.progress / .29, 0, 1);
+    const target = run.cat.x + motion.distance * .44;
+    left += (target - 221 / pxPerMeter - left) * focus;
+  }
   const toX = distance => (distance - left) * pxPerMeter;
   const floor = h * .77;
   const spriteScale = .83 + .17 * (pxPerMeter / 16);
@@ -463,6 +630,9 @@ export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
     if (x < -70 || x > 490) continue;
     const hitAge = person.hit ? (timelineFrame - person.hit.tick) * run.duration / (run.frames.length - 1) / 1000 : -1;
     drawMan(ctx, person.id, x, floor - 4, spriteScale, hitAge);
+    if (MEN[person.id].rare && hitAge < 0) {
+      lettering(ctx, "レア", x, floor - 103 * spriteScale, 12, "#7d482d");
+    }
   }
   for (const [index, pose] of positions.entries()) {
     const body = run.bodies[index];
@@ -502,6 +672,10 @@ export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
     }
   }
 
+  if (motion) {
+    catEntrance(ctx, toX, floor, run.cat, motion, spriteScale, run.bodies[run.cat.index].lane, reducedMotion);
+  }
+
   if (elapsed < 410) {
     const age = elapsed / 410;
     ctx.save();
@@ -516,13 +690,16 @@ export function drawFlight(ctx, width, height, run, elapsed, reducedMotion) {
   return positions;
 }
 
-export function drawResultArt(canvas, type) {
+export function drawResultArt(canvas, type, cat) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   burst(ctx, 113, 83, 81, 60, "#ffda7b");
-  if (type) {
+  if (cat) {
+    drawCat(ctx, cat.id, 107, 108, 1.46, .7, .5);
+    sprite(ctx, cat.item, 161, 94, .71, .33);
+  } else if (type) {
     drawMan(ctx, type, 113, 129, 1.15, .24);
   } else {
     sprite(ctx, "table", 116, 81, .82, -.43);

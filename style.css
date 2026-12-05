@@ -259,3 +259,43 @@ ul { padding: 0; list-style: none; }
   .score-block { margin-bottom: 9px; }
   .result-actions { margin-top: 10px; }
 }
+.scene { -webkit-touch-callout: none; }
+.charge {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 5px;
+  min-width: 136px;
+  padding: 7px 11px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 2px 3px var(--ink);
+  background: #ffe496;
+  font-size: .83rem;
+  font-weight: 900;
+  text-align: center;
+}
+.charge progress {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 9px;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff5d8;
+}
+.charge progress::-webkit-progress-bar { background: #fff5d8; }
+.charge progress::-webkit-progress-value { background: #ae492f; }
+.charge progress::-moz-progress-bar { background: #ae492f; }
+.room:has(.charge:not([hidden])) .hint { visibility: hidden; }
+.flight-label.special { background: var(--lime); }
+.cat-bonus { background: #e9edb8; }
+.record-note { margin: -10px 0 14px; color: var(--ink-soft); font-size: .70rem; }
+.page .collection-title { margin-top: 16px; }
+.collection-empty { color: var(--ink-soft); font-size: .77rem; }
+.record-item.creature { grid-template-columns: minmax(0, 1fr) auto; }
+.creature .item-icon { width: 34px; height: 34px; }

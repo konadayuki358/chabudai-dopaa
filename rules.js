@@ -13,13 +13,28 @@ export const ITEMS = {
 export const MEN = {
   paper: { name: "新聞おじさん", prop: "paper", color: "#78926a", bonus: 45, reaction: "新聞、裏返し。" },
   tea:   { name: "お茶おじさん", prop: "tea",   color: "#777b9e", bonus: 35, reaction: "お茶のおかわり。" },
-  fan:   { name: "うちわおじさん", prop: "fan", color: "#ae654c", bonus: 40, reaction: "うちわ、風に負ける。" },
+  fan:    { name: "うちわおじさん", prop: "fan", color: "#ae654c", bonus: 40, reaction: "うちわ、風に負ける。" },
+  shogi:  { name: "将棋おじさん", prop: "shogi", color: "#536d81", bonus: 45, reaction: "飛んだのは飛車でした。" },
+  bonsai: { name: "盆栽おじさん", prop: "bonsai", color: "#747b47", bonus: 50, reaction: "盆栽に「おかえり」と言った。" },
+  radio:  { name: "ラジオ体操おじさん", prop: "radio", color: "#b7564b", bonus: 40, reaction: "その動き、体操に追加します。" },
+  lucky:  { name: "福引おじさん", prop: "lucky", color: "#d79635", bonus: 120, reaction: "金の玉が出て、自分で拍手。", rare: true },
+};
+
+export const CATS = {
+  calico: { name: "三毛猫", fur: "#fff1d2", patch: "#c87843", bonus: 30, extra: 3 },
+  black:  { name: "黒猫", fur: "#4b4848", patch: "#655e60", bonus: 60, extra: 5 },
+  white:  { name: "白猫", fur: "#fff9e7", patch: "#e7d5cb", bonus: 40, extra: 4 },
 };
 
 export const TUNING = {
   hintDelayMs: 3000,
   swipeMinPx: 14,
   distanceStrengthPx: 220,
+  chargeGaugeMs: 130,
+  chargeMinMs: 380,
+  chargeMaxMs: 1450,
+  chargeSlopPx: 10,
+  chargeBoost: .38,
   speedStrengthPxPerMs: 1.65,
   distanceWeight: .55,
   speedWeight: .45,
@@ -27,6 +42,11 @@ export const TUNING = {
   extraRareChance: .30,
   secondManChance: .68,
   thirdManChance: .22,
+  rareManChance: .04,
+  catChance: .22,
+  catDurationMs: 1500,
+  catPushStart: .33,
+  catPushEnd: .74,
   gravity: 26,
   ticksPerSecond: 90,
   maxSimSeconds: 8,
@@ -40,7 +60,10 @@ export const TUNING = {
 const STARTER = ["sticks", "rice", "soup"];
 const REGULAR = [...STARTER, "plate", "cup"];
 const RARE = ["phone", "cat", "daruma"];
-const MAN_TYPES = Object.keys(MEN);
+const MAN_TYPES = Object.keys(MEN).filter(id => !MEN[id].rare);
+const RARE_MAN_TYPES = Object.keys(MEN).filter(id => MEN[id].rare);
+const CAT_TYPES = Object.keys(CATS);
+const CAT_TARGETS = new Set(["sticks", "rice", "soup", "plate", "cup"]);
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function drawUnique(pool, quantity, random) {
@@ -66,6 +89,36 @@ export function getStrength(rise, duration, screenWidth) {
   return distance * TUNING.distanceWeight + speed * TUNING.speedWeight;
 }
 
+export function chargeLevel(heldMs) {
+  return clamp(heldMs / TUNING.chargeMaxMs, 0, 1);
+}
+
+function drawMen(quantity, random) {
+  const regular = [...MAN_TYPES];
+  const rare = [...RARE_MAN_TYPES];
+  return Array.from({ length: quantity }, () => {
+    const roll = random();
+    const chance = rare.length ? TUNING.rareManChance : 0;
+    if (roll < chance) return rare.splice(Math.floor(roll / chance * rare.length), 1)[0];
+    return regular.splice(Math.floor((roll - chance) / (1 - chance) * regular.length), 1)[0];
+  });
+}
+
+function planCat(bodies, startAt, random) {
+  const targets = bodies.map((body, index) => ({ body, index })).filter(({ body }) => CAT_TARGETS.has(body.id) && body.resting);
+  if (!targets.length || random() >= TUNING.catChance) return null;
+  const id = CAT_TYPES[Math.floor(random() * CAT_TYPES.length)];
+  const { body, index } = targets[Math.floor(random() * targets.length)];
+  return { id, item: body.id, index, x: body.x, startAt, endAt: startAt + TUNING.catDurationMs, ...CATS[id] };
+}
+
+export function catMotion(cat, elapsed) {
+  if (!cat || elapsed < cat.startAt) return null;
+  const progress = clamp((elapsed - cat.startAt) / (cat.endAt - cat.startAt), 0, 1);
+  const t = clamp((progress - TUNING.catPushStart) / (TUNING.catPushEnd - TUNING.catPushStart), 0, 1);
+  return { progress, distance: cat.extra * (1 - (1 - t) ** 2), pushing: t > 0 && t < 1 };
+}
+
 export function simulateThrow(load, strength, random = Math.random) {
   const step = 1 / TUNING.ticksPerSecond;
   const loadMass = load.reduce((sum, id) => sum + ITEMS[id].mass, 0);
@@ -88,7 +141,7 @@ export function simulateThrow(load, strength, random = Math.random) {
     return body.vx * airtime;
   }));
   const peopleCount = 1 + Number(random() < TUNING.secondManChance) + Number(random() < TUNING.thirdManChance);
-  const people = drawUnique(MAN_TYPES, peopleCount, random).map((id, index) => ({
+  const people = drawMen(peopleCount, random).map((id, index) => ({
     id,
     x: flightReach * ([.25, .91, 1.46][index] + random() * [1.12, .60, .43][index]) + 2.4,
     hit: null,
@@ -148,20 +201,24 @@ export function simulateThrow(load, strength, random = Math.random) {
     if (bodies.every(body => body.resting)) break;
   }
 
-  const rows = bodies.map(body => {
-    const distance = Math.max(0, Math.round(body.x));
-    const item = ITEMS[body.id];
-    return { id: body.id, distance, points: item.base + distance * item.points };
-  });
   const hits = people.filter(person => person.hit).sort((a, b) => a.hit.tick - b.hit.tick);
   const bonus = hits.reduce((sum, person) => sum + MEN[person.id].bonus, 0);
   const duration = clamp((frames.length - 1) * 1000 / TUNING.ticksPerSecond / 1.23, TUNING.minFlightMs, TUNING.maxFlightMs);
   const lastHit = hits.at(-1);
   const endReaction = lastHit ? lastHit.hit.tick * duration / (frames.length - 1) + TUNING.reactionMs + TUNING.reactionHoldMs : 0;
+  const settledAt = Math.max(duration + TUNING.resultPauseMs, endReaction);
+  const cat = planCat(bodies, settledAt, random);
+
+  const rows = bodies.map((body, index) => {
+    const extra = cat?.index === index ? cat.extra : 0;
+    const distance = Math.max(0, Math.round(body.x + extra));
+    const item = ITEMS[body.id];
+    return { id: body.id, distance, points: item.base + distance * item.points };
+  });
   return {
-    bodies, people, events, frames, rows, hits, bonus, duration,
-    resultAt: Math.max(duration + TUNING.resultPauseMs, endReaction),
-    total: rows.reduce((sum, row) => sum + row.points, bonus),
+    bodies, people, events, frames, rows, hits, bonus, duration, cat,
+    resultAt: cat?.endAt ?? settledAt,
+    total: rows.reduce((sum, row) => sum + row.points, bonus + (cat?.bonus ?? 0)),
   };
 }
 
@@ -177,4 +234,14 @@ export function recordThrow(stats, rows) {
     stats.distance += row.distance;
     return { ...row, discovered: !previous, best };
   });
+}
+
+export function recordResult(stats, run) {
+  const rows = recordThrow(stats, run.rows);
+  stats.throws += 1;
+  stats.scoreTotal += run.total;
+  stats.scoreBest = Math.max(stats.scoreBest, run.total);
+  for (const { id } of run.hits) stats.men[id] = (stats.men[id] ?? 0) + 1;
+  if (run.cat) stats.cats[run.cat.id] = (stats.cats[run.cat.id] ?? 0) + 1;
+  return rows;
 }

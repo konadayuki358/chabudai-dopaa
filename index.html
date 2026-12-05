@@ -9,6 +9,8 @@
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="preload" as="image" href="./assets/chabudai-ready.png">
+  <link rel="preload" as="image" href="./assets/chabudai-side.png">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
 </head>
@@ -22,10 +24,14 @@
           <span class="hint-arrow"></span>
           <span>上にスワイプ</span>
         </div>
+        <div id="charge" class="charge" hidden>
+          <span id="charge-status">チャージ中</span>
+          <progress id="charge-bar" aria-label="ちゃぶ台のチャージ" max="1" value="0"></progress>
+        </div>
         <p id="room-items" class="room-items"></p>
       </div>
       <div id="flight" class="flight" hidden>
-        <span class="flight-label">飛行中</span>
+        <span id="flight-label" class="flight-label">飛行中</span>
         <ul id="live-distances" class="live-distances" aria-label="飛行中の距離"></ul>
       </div>
     </section>
@@ -43,6 +49,7 @@
           <div class="list-head" aria-hidden="true"><span>飛んだもの</span><span>飛距離</span><span>得点</span></div>
           <ul id="result-items" class="entries"></ul>
           <div class="bonus"><div><strong>おじさんボーナス</strong><p id="bonus-detail" hidden></p></div><strong id="bonus-score"></strong></div>
+          <div id="cat-bonus" class="bonus cat-bonus" hidden><div><strong>猫ボーナス</strong><p id="cat-detail"></p></div><strong id="cat-score"></strong></div>
         </div>
         <nav class="result-actions" aria-label="結果画面のメニュー">
           <button type="button" class="button primary" id="again">もう一投 <span aria-hidden="true">↗</span></button>
@@ -60,9 +67,18 @@
           <div><dt>累計タップ数</dt><dd id="stat-taps"></dd></div>
           <div><dt>飛ばした物の合計個数</dt><dd id="stat-items"></dd></div>
           <div><dt>全ての物の合計飛距離</dt><dd id="stat-distance"></dd></div>
+          <div><dt>累計得点</dt><dd id="stat-score-total"></dd></div>
+          <div><dt>最高得点</dt><dd id="stat-score-best"></dd></div>
         </dl>
+        <p class="record-note">得点・おじさん・猫の記録は v1.1.0 から集計</p>
         <h3>飛ばしたもの</h3>
         <ul id="record-items" class="entries sheet"></ul>
+        <h3 class="collection-title">おじさん図鑑</h3>
+        <p class="collection-empty" id="empty-men">おじさんボーナスを獲得すると登録されます。</p>
+        <ul id="record-men" class="entries sheet" hidden></ul>
+        <h3 class="collection-title">猫図鑑</h3>
+        <p class="collection-empty" id="empty-cats">猫が登場すると登録されます。</p>
+        <ul id="record-cats" class="entries sheet" hidden></ul>
       </div>
     </section>
     <section id="options" class="page" hidden aria-labelledby="options-title">

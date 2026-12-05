@@ -1,9 +1,10 @@
-const VERSION = "1.0.0-install.1";
+const VERSION = "1.1.0";
 const PREFIX = `chabudai-dopaa:${self.registration.scope}:`;
 const CACHE = PREFIX + VERSION;
 const entry = new URL("./index.html", self.registration.scope).href;
 const files = [
   "./index.html", "./style.css", "./app.js", "./rules.js", "./art.js", "./manifest.webmanifest",
+  "./assets/chabudai-ready.png", "./assets/chabudai-side.png",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png",
 ].map(path => new URL(path, self.registration.scope).href);
 const cachedAssets = new Set(files);
