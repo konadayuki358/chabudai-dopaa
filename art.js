@@ -190,19 +190,116 @@ function shoji(ctx, width, floor) {
   box(ctx, x - 3, top + fullHeight + 2, span + 6, 8, "#aa7646", INK);
 }
 
-function cushion(ctx, x, y, size, tone) {
+const ZABUTON = {
+  rust: { light: "#c59072", cloth: "#a66d54", shade: "#8a5846", lower: "#75483a", seam: "#edbd987a" },
+  green: { light: "#a3ae81", cloth: "#829267", shade: "#657752", lower: "#515e44", seam: "#ded4a27a" },
+};
+
+function floorShadow(ctx, x, y, width, height, strength) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(size, size);
-  poly(ctx, [[-52, -11], [34, -20], [56, 14], [-41, 22]], "#65503753");
-  path(ctx, tone, INK, 1.7, p => {
-    p.moveTo(-52, -13); p.quadraticCurveTo(-4, -16, 29, -25);
-    p.quadraticCurveTo(43, -20, 54, 9); p.quadraticCurveTo(14, 14, -38, 17);
-    p.quadraticCurveTo(-47, 7, -52, -13); p.closePath();
-  });
-  poly(ctx, [[-43, -10], [-33, 11], [46, 4]], null, "#f8d7a68c", 1.25);
-  poly(ctx, [[-5, -5], [2, -5]], null, INK, 1.1);
+  ctx.scale(1, height / width);
+  const shade = ctx.createRadialGradient(0, 0, width * .34, 0, 0, width);
+  shade.addColorStop(0, "#4c422a");
+  shade.addColorStop(.65, "#514730bc");
+  shade.addColorStop(1, "#574e3400");
+  ctx.globalAlpha *= strength;
+  oval(ctx, 0, 0, width, width, shade);
   ctx.restore();
+}
+
+function cushion(ctx, x, y, size, depth, angle, tone) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(size, size * depth);
+
+  floorShadow(ctx, 4, 14, 62, 21, .35);
+  floorShadow(ctx, 3, 16, 53, 13, .21);
+
+  const gusset = ctx.createLinearGradient(0, -6, 3, 27);
+  gusset.addColorStop(0, tone.shade);
+  gusset.addColorStop(1, tone.lower);
+  path(ctx, gusset, "#543e30", 1.45, p => {
+    p.moveTo(-54, -3); p.bezierCurveTo(-54, -15, 39, -23, 49, -13);
+    p.quadraticCurveTo(58, -4, 59, 9); p.quadraticCurveTo(59, 17, 49, 21);
+    p.bezierCurveTo(26, 30, -21, 29, -46, 24);
+    p.quadraticCurveTo(-55, 22, -57, 13); p.quadraticCurveTo(-57, 4, -54, -3); p.closePath();
+  });
+
+  const cloth = ctx.createRadialGradient(-19, -15, 3, -4, -6, 64);
+  cloth.addColorStop(0, tone.light);
+  cloth.addColorStop(.61, tone.cloth);
+  cloth.addColorStop(1, tone.shade);
+  path(ctx, cloth, "#543e30", 1.55, p => {
+    p.moveTo(-53, -9); p.quadraticCurveTo(-50, -20, -34, -23);
+    p.bezierCurveTo(-12, -29, 20, -28, 37, -23);
+    p.quadraticCurveTo(46, -21, 50, -12); p.quadraticCurveTo(57, -2, 57, 7);
+    p.quadraticCurveTo(56, 13, 46, 16);
+    p.bezierCurveTo(24, 21, -22, 22, -44, 18);
+    p.quadraticCurveTo(-55, 16, -56, 8); p.quadraticCurveTo(-56, 1, -53, -9); p.closePath();
+  });
+  curve(ctx, tone.seam, 1.12, p => {
+    p.moveTo(-49, -4); p.quadraticCurveTo(-53, 9, -44, 13);
+    p.bezierCurveTo(-25, 19, 32, 18, 47, 12); p.quadraticCurveTo(54, 10, 52, 3);
+  });
+  curve(ctx, "#fbe9be50", 1.2, p => {
+    p.moveTo(-38, -19); p.quadraticCurveTo(-19, -25, 6, -24);
+  });
+
+  ctx.save();
+  ctx.translate(-3, -3);
+  ctx.scale(1, .46);
+  const dimple = ctx.createRadialGradient(0, 0, .5, 0, 0, 22);
+  dimple.addColorStop(0, tone.lower + "9e");
+  dimple.addColorStop(.44, tone.shade + "72");
+  dimple.addColorStop(1, tone.shade + "00");
+  oval(ctx, 0, 0, 22, 22, dimple);
+  ctx.restore();
+  curve(ctx, tone.seam, .85, p => {
+    p.moveTo(-14, -1); p.quadraticCurveTo(-4, 4, 7, .5);
+  });
+  curve(ctx, tone.lower + "b7", .95, p => {
+    p.moveTo(-11, -6); p.quadraticCurveTo(-4, -1, 3, -4);
+    p.moveTo(7, -5); p.quadraticCurveTo(13, -7, 17, -10);
+  });
+  ctx.restore();
+}
+
+function drawTatami(ctx, width, h, floor, center) {
+  const back = floor + 8;
+  const depth = h - back;
+  const mats = ctx.createLinearGradient(0, back, 0, h);
+  mats.addColorStop(0, "#9ca368");
+  mats.addColorStop(.62, "#a9ad71");
+  mats.addColorStop(1, "#b1b37a");
+  box(ctx, 0, back, width, depth, mats);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, back, width, depth);
+  ctx.clip();
+  ctx.translate(width * .62, back + depth * .32);
+  ctx.scale(1, depth / width * .8);
+  const sunlight = ctx.createRadialGradient(0, 0, 6, 0, 0, width * .48);
+  sunlight.addColorStop(0, "#ffdfa23c");
+  sunlight.addColorStop(.62, "#ffdda219");
+  sunlight.addColorStop(1, "#ffdda200");
+  oval(ctx, 0, 0, width * .48, width * .48, sunlight);
+  ctx.restore();
+
+  for (let y = back + 4; y < h; y += 2.55 + 2.25 * (y - back) / depth) {
+    poly(ctx, [[0, y], [width, y]], null, "#555d3c29", .84);
+    poly(ctx, [[0, y + 1.15], [width, y + 1.15]], null, "#efe0a130", .75);
+  }
+  for (const offset of [-147, 147]) {
+    const farX = center + offset * .49;
+    const nearX = center + offset * 1.5;
+    poly(ctx, [[farX - 1.8, back], [farX + 1.8, back], [nearX + 3.6, h], [nearX - 3.6, h]], "#596144");
+    poly(ctx, [[farX + 1, back], [nearX + 2.35, h]], null, "#bec186", .95);
+  }
+  poly(ctx, [[0, h * .88], [width, h * .88]], null, "#5c6745", 5);
+  poly(ctx, [[0, h * .88 + 2], [width, h * .88 + 2]], null, "#8d9965", 1.5);
 }
 
 function roomTable(height) {
@@ -237,21 +334,18 @@ export function drawRoom(ctx, width, height, load, time, reducedMotion, charge =
   box(ctx, 0, 0, 11, floor, "#a17248", INK, 2);
   box(ctx, 409, 0, 11, floor, "#a17248", INK, 2);
   box(ctx, 0, floor - 6, 420, 17, "#96704a", INK, 2);
-  box(ctx, 0, floor + 8, 420, h - floor, "#aeb479");
-  poly(ctx, [[0, floor + 8], [420, floor + 8], [420, h], [0, h]], "#a8ac6e");
-  for (let y = floor + 14; y < h; y += 4.1) {
-    poly(ctx, [[0, y], [420, y]], null, y % 4 > 1.3 ? "#eee2a234" : "#555d3c29", 1);
+  drawTatami(ctx, 420, h, floor, center);
+  cushion(ctx, 324, h * .598, .74 * proportions, .81, .105, ZABUTON.rust);
+  const frontRoom = clamp((h / proportions - 720) / 150, 0, 1);
+  const frontSize = (.87 + .13 * frontRoom) * proportions;
+  const frontDepth = .59 + .35 * frontRoom;
+  const frontY = Math.min(h * .896, Math.max(h * .843, tableY + (151 + 13 * frontRoom) * proportions));
+  cushion(ctx, 91 + 8 * frontRoom, frontY, 1.03 * frontSize, frontDepth, -.10 - .025 * frontRoom, ZABUTON.rust);
+  cushion(ctx, 342 - 6 * frontRoom, frontY + (2.4 + 3 * frontRoom) * proportions, .96 * frontSize, frontDepth + .02, .10 + .03 * frontRoom, ZABUTON.green);
+  floorShadow(ctx, center + 4, tableY + 48 * proportions, 175 * proportions, 53 * proportions, .27);
+  for (const offset of [-122, 120]) {
+    floorShadow(ctx, center + offset * proportions, tableY + 127 * proportions, 31 * proportions, 11 * proportions, .3);
   }
-  for (const offset of [-147, 147]) {
-    poly(ctx, [[center + offset * .49, floor + 8], [center + offset * 1.5, h]], null, "#565d3d", 6);
-    poly(ctx, [[center + offset * .49 + 2, floor + 8], [center + offset * 1.5 + 2, h]], null, "#c9ca87", 1);
-  }
-  poly(ctx, [[0, h * .88], [420, h * .88]], null, "#5c6745", 5);
-  poly(ctx, [[0, h * .88 + 2], [420, h * .88 + 2]], null, "#8d9965", 1.5);
-  cushion(ctx, 315, h * .61, .89 * proportions, "#a3644e");
-  cushion(ctx, 97, h * .838, 1.02 * proportions, "#9f684e");
-  cushion(ctx, 340, h * .844, .89 * proportions, "#798c63");
-  oval(ctx, center + 4, tableY + 43 * proportions, 163 * proportions, 46 * proportions, "#5f5b3a53");
   if (charge > 0) {
     const shimmer = reducedMotion ? 1 : .88 + Math.sin(time / 110) * .12;
     ctx.save();

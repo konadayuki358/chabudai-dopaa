@@ -308,7 +308,6 @@ ul { padding: 0; list-style: none; }
 .encounter-row { background: #e9edb8; }
 .encounter-row .distance-extra { color: #45532a; }
 #students-bonus-row { background: #eee2c9; }
-.record-note { margin: -10px 0 14px; color: var(--ink-soft); font-size: .70rem; }
 .page .collection-title { margin-top: 16px; }
 .collection-empty { color: var(--ink-soft); font-size: .77rem; }
 .record-item.creature { grid-template-columns: minmax(0, 1fr) auto; }
